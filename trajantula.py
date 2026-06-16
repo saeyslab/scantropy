@@ -3,6 +3,8 @@ import pandas as pd
 import scipy as sp
 import matplotlib.pyplot as plt
 import seaborn as sns
+from statsmodels.stats.multitest import multipletests
+
 
 def test_anisotropy_fdr(data):
 
@@ -27,10 +29,8 @@ def test_anisotropy_fdr(data):
     sigma_hat = np.mean(Ts)
     Es = np.array(Ts) / sigma_hat
 
-    # one-tailed FDR correction for high-variance PCs only
-    # in this setup, high variance in PC k -> smaller Es[k]
-    from statsmodels.stats.multitest import multipletests
-    
+    # one-tailed FDR correction for high-variance PCs only. In this setup, high variance in PC k -> smaller Es[k]
+    #     
     alpha = .01
     shape, theta = N*(m-1)/2, 2/(N*(m-1))
     var = sp.stats.gamma(shape, scale=theta)
@@ -53,6 +53,11 @@ def run_trajantula(adata, group, obsm = 'X_pca', uns_key = 'Trajantula', local_w
     
     anisotropy_score = {}
     gene_weight_dict = {}
+
+    if 'pca' not in adata.uns or 'variance_ratio' not in adata.uns['pca']:
+        raise ValueError("PCA results not found in `adata.uns['pca']`. Please run PCA before running Trajantula.")
+    variance_exp = adata.uns['pca']['variance']
+
     for group_name in np.unique(adata.obs[group]):
         
         # subset cluster
@@ -67,28 +72,15 @@ def run_trajantula(adata, group, obsm = 'X_pca', uns_key = 'Trajantula', local_w
         pvals_corrected_results[group_name] = pvals_corrected
 
         #store anistropy score
-        anisotropy_score[group_name] = np.sum(1 - Es[rejected]) if rejected.any() else 0
+        anisotropy_score[group_name] = np.sum(variance_exp[rejected] * np.maximum(1-Es[rejected],0))
 
-        #for this cell group, find the PC coefficients that best reconstruct each gene’s expression across the cells
-        if local_weights==True:
-            # # gxPC_sub = gxcell_sub @ cellxPC_sub @ (cellxPC^T_sub @ cellxPC_sub)^-1
-            # mask = adata.obs[group] == group_name
-            # gxcell_sub = adata.X.T[:,mask]
-            # cellxPC_sub = adata[mask].obsm[obsm]
-            # gxPC_sub = gxcell_sub @ cellxPC_sub #@ np.linalg.pinv(cellxPC_sub.T @ cellxPC_sub)
-            # gene_weight_dict[group_name] = gxPC_sub
-
-            mask = adata.obs[group] == group_name
-            cellxgene_sub = adata[mask].X
-            cellxPC_sub = adata[mask].obsm[obsm]
-            PCxgene_sub = np.linalg.lstsq(cellxPC_sub, cellxgene_sub, rcond=None)[0]
-            genexPC_sub = PCxgene_sub.T
-            gene_weight_dict[group_name] = genexPC_sub
-        elif local_weights == 'association': 
+        if local_weights : 
             mask = adata.obs[group] == group_name
             gxcell_sub = adata.X.T[:,mask]
             cellxPC_sub = adata[mask].obsm[obsm]
-            gxPC_sub = gxcell_sub @ cellxPC_sub #@ np.linalg.pinv(cellxPC_sub.T @ cellxPC_sub)
+            gxPC_sub = gxcell_sub @ cellxPC_sub
+            #scale columns of gxPC_sub between -1 and 1
+            gxPC_sub = (gxPC_sub - np.min(gxPC_sub, axis=0)) / (np.max(gxPC_sub, axis=0) - np.min(gxPC_sub, axis=0)) * 2 - 1
             gene_weight_dict[group_name] = gxPC_sub
         else:
             #use global PC loadings as gene weights for this group (not specific to the subset of cells in this group)
@@ -101,14 +93,14 @@ def run_trajantula(adata, group, obsm = 'X_pca', uns_key = 'Trajantula', local_w
         'pvals_corrected': pvals_corrected_results,
         'obsm_key': obsm_key,
         'group': group,
-        'gene_weights': gene_weight_dict,
-    }
+        'gene_weights': gene_weight_dict
+    }   
 
     #map anisotropy score back to adata.obs
-    adata.obs[f'anisotropy_score'] = adata.obs[group].map(anisotropy_score)
+    adata.obs[f'anisotropy_score'] = adata.obs[group].map(anisotropy_score).astype(float)
 
 
-def plot_anisotropy_heatmap(adata, uns_key = 'Trajantula', binary = False, dim_prefix = 'dim '):
+def plot_anisotropy_heatmap(adata, uns_key = 'Trajantula', binary = False, dim_prefix = 'PC '):
 
     obsm_key = adata.uns[uns_key]['obsm_key']
     if binary:
@@ -130,7 +122,7 @@ def plot_anisotropy_heatmap(adata, uns_key = 'Trajantula', binary = False, dim_p
     plt.tight_layout()
     plt.show()
 
-def top_n_results(adata, uns_key = 'Trajantula', n=5, dim_prefix = 'dim '):
+def top_n_results(adata, uns_key = 'Trajantula', n=5, dim_prefix = 'PC '):
     results = adata.uns[uns_key]
     metric_keys = [k for k, v in results.items() if isinstance(v, dict)]
     
@@ -198,7 +190,7 @@ def local_projection_coefficients(adata, embedding="X_umap", top_n=5, uns_key="T
     for _, row in top_dims.iterrows():
         cell_type = str(row["group"])
         dim_name = str(row["dim"])
-        dim_idx = int(dim_name.replace("dim", "").strip()) - 1 #top_n_results already adds 1 to the index for human-readable format, this converts back to 0-based index
+        dim_idx = int(dim_name.replace("PC ", "").strip()) - 1 #top_n_results already adds 1 to the index for human-readable format, this converts back to 0-based index
         
         if dim_idx < 0 or dim_idx >= scores.shape[1]:
             coefficients.append({"coef_1": np.nan, "coef_2": np.nan})
