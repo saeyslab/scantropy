@@ -75,8 +75,7 @@ def run_trajantula(adata, group, obsm = 'X_pca', uns_key = 'Trajantula', local_w
         anisotropy_score[group_name] = np.sum(variance_exp[rejected] * np.maximum(1-Es[rejected],0))
 
         if local_weights : 
-            mask = adata.obs[group] == group_name
-            gxcell_sub = adata.X.T[:,mask]
+            mask = (adata.obs[group] == group_name).to_numpy()
             cellxPC_sub = adata[mask].obsm[obsm]
             gxPC_sub = gxcell_sub @ cellxPC_sub
             #scale columns of gxPC_sub between -1 and 1
