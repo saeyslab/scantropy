@@ -122,7 +122,7 @@ def plot_anisotropy_heatmap(adata, uns_key = 'Trajantula', binary = False, dim_p
     plt.tight_layout()
     plt.show()
 
-def top_n_results(adata, uns_key = 'Trajantula', n=5, dim_prefix = 'PC '):
+def top_n_results(adata, uns_key = 'Trajantula', n=5, dim_prefix = 'PC ', annotate = False):
 
     if uns_key not in adata.uns:
         raise ValueError(f"`adata.uns['{uns_key}']` not found. Run `run_trajantula()` first.")
@@ -155,10 +155,72 @@ def top_n_results(adata, uns_key = 'Trajantula', n=5, dim_prefix = 'PC '):
 
     df = df.sort_values("Es", ascending=True)
     df = df[df["rejected"] == True]
-        
+
+    if annotate:
+        df = annotate_top_n_results(df, adata.uns[uns_key]['gene_weights'], adata.var.index)
     if n == 'full':
         return df.reset_index(drop=True)
     return df.head(n).reset_index(drop=True)
+
+def annotate_top_n_results(df, weight_dict, gene_id, database = 'GO_Biological_Process_2026', n_genes = 100, gsea_min_size=10, gsea_max_size=500, seed=42, n_annotations = 3):
+    """Annotate the top n results from the Trajantula analysis using gseapy. Returns a DataFrame with the top annotations for each group and dimension.
+    
+    df: DataFrame containing the top n results from the Trajantula analysis, output of tnt.top_n_results()
+    weight_dict: -per group dictionary of gene weights, usually output of adata.uns['Trajantula']['gene_weights']
+    gene_id: index of the gene list (fetched from adata.var.index)
+    database: gene set database to use. please see `gseapy.get_library_name()` for available databases. Default is 'GO_Biological_Process_2026'.
+    n_genes: number of top genes to consider for GSEA
+    gsea_min_size: minimum size of gene sets to consider in gseapy.prerank()
+    gsea_max_size: maximum size of gene sets to consider in gseapy.prerank()
+    seed: random seed for reproducibility
+    n_annotations: number of top annotations to return
+    """
+    from contextlib import redirect_stderr
+    from io import StringIO
+    import gseapy 
+
+    #initialize columns 
+    df['positive_gsea'] = None
+    df['negative_gsea'] = None
+    results_pos = []
+    results_neg = []
+
+    #GSEApy accept only upper case gene names
+    gene_id = gene_id.str.upper()
+
+    for _, row in df.iterrows():
+        group = row['group']
+        dim_idx = row['dim_index']
+        weights = weight_dict[group][:,dim_idx]
+        weights_array = pd.Series( weights,index=gene_id)
+
+        pos_rnk = weights_array.sort_values(ascending=False).head(n_genes)
+        pos_rnk = pos_rnk[pos_rnk > 0]
+
+        neg_rnk = (-weights_array).sort_values(ascending=False).head(n_genes) #reverse sign for negative weights
+        neg_rnk = neg_rnk[neg_rnk > 0]
+
+        with redirect_stderr(StringIO()):
+            try:
+                pos_res = gseapy.prerank(rnk=pos_rnk, gene_sets='MSigDB_Hallmark_2020', min_size=gsea_min_size, max_size=gsea_max_size, seed=seed, sample_norm_method=None)
+                pos_res = pos_res.res2d['Term'].head(n_annotations).to_list()
+                # return pos_res
+            except:
+                pos_res = pos_rnk.head(n_annotations).index.tolist()  # if no results, return top n_annotations genes
+
+            results_pos.append(pos_res)
+
+            try:
+                neg_res = gseapy.prerank(rnk=neg_rnk, gene_sets='MSigDB_Hallmark_2020', min_size=gsea_min_size, max_size=gsea_max_size, seed=seed, sample_norm_method=None)
+                neg_res = neg_res.res2d['Term'].head(n_annotations).to_list()
+            except:
+                neg_res = neg_rnk.head(n_annotations).index.tolist() 
+        
+            results_neg.append(neg_res)
+        
+    df['positive_gsea'] = results_pos
+    df['negative_gsea'] = results_neg
+    return df
 
 def local_projection_coefficients(adata, embedding="X_umap", top_n=5, uns_key="Trajantula"):
     """Compute local linear coefficients for the top anisotropic dimensions in embedding space.
