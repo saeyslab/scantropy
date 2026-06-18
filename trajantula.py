@@ -123,32 +123,34 @@ def plot_anisotropy_heatmap(adata, uns_key = 'Trajantula', binary = False, dim_p
     plt.show()
 
 def top_n_results(adata, uns_key = 'Trajantula', n=5, dim_prefix = 'PC '):
-    results = adata.uns[uns_key]
-    metric_keys = [k for k, v in results.items() if isinstance(v, dict)]
-    
-    if not metric_keys:
-        return pd.DataFrame(columns=["group", "dim"] )
 
-    groups = list(results[metric_keys[0]].keys())
+    if uns_key not in adata.uns:
+        raise ValueError(f"`adata.uns['{uns_key}']` not found. Run `run_trajantula()` first.")
+    
+    results = adata.uns[uns_key]
+    results_cols = ['Es', 'rejected', 'pvals_corrected']
+    
+
+    groups = list(results['Es'].keys())
     rows = []
     
     for group in groups:
-        ref = results[metric_keys[0]].get(group)
+        ref = results['Es'].get(group)
         if ref is None:
             continue
             
         n_dims = len(ref)
         
         for i in range(n_dims):
-            row = {"group": group, "dim": f"{dim_prefix}{i+1}"}
+            row = {"group": group, "dim": f"{dim_prefix}{i+1}", "dim_index": i}
             
-            for key in metric_keys:
+            for key in results_cols:
                 values = results[key].get(group)
                 row[key] = values[i] if values is not None else np.nan
                 
             rows.append(row)
 
-    df = pd.DataFrame(rows, columns=["group", "dim"] + metric_keys)
+    df = pd.DataFrame(rows, columns=["group", "dim", "dim_index"] + results_cols)
     
 
     df = df.sort_values("Es", ascending=True)
