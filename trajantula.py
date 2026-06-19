@@ -76,10 +76,11 @@ def run_trajantula(adata, group, obsm = 'X_pca', uns_key = 'Trajantula', local_w
 
         if local_weights : 
             mask = (adata.obs[group] == group_name).to_numpy()
+            gxcell_sub = adata.X.T[:,mask]
             cellxPC_sub = adata[mask].obsm[obsm]
             gxPC_sub = gxcell_sub @ cellxPC_sub
             #scale columns of gxPC_sub between -1 and 1
-            gxPC_sub = (gxPC_sub - np.min(gxPC_sub, axis=0)) / (np.max(gxPC_sub, axis=0) - np.min(gxPC_sub, axis=0)) * 2 - 1
+            #gxPC_sub = (gxPC_sub - np.min(gxPC_sub, axis=0)) / (np.max(gxPC_sub, axis=0) - np.min(gxPC_sub, axis=0)) * 2 - 1
             gene_weight_dict[group_name] = gxPC_sub
         else:
             #use global PC loadings as gene weights for this group (not specific to the subset of cells in this group)
