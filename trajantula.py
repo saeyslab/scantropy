@@ -86,6 +86,11 @@ def run_trajantula(adata, group, obsm = 'X_pca', uns_key = 'Trajantula', local_w
             #use global PC loadings as gene weights for this group (not specific to the subset of cells in this group)
             gene_weight_dict[group_name] =adata.varm['PCs']
             
+    #map anisotropy score back to adata.obs
+    adata.obs[f'anisotropy_score'] = adata.obs[group].map(anisotropy_score).astype(float)
+    #store as a DataFrame in adata.uns for easier access
+    anisotropy_df = pd.DataFrame(list(anisotropy_score.values()), index=list(anisotropy_score.keys()), columns=['anisotropy_score'])
+
     #store results in adata.uns
     adata.uns[uns_key] = {
         'Es': Es_results,
@@ -93,11 +98,11 @@ def run_trajantula(adata, group, obsm = 'X_pca', uns_key = 'Trajantula', local_w
         'pvals_corrected': pvals_corrected_results,
         'obsm_key': obsm_key,
         'group': group,
-        'gene_weights': gene_weight_dict
+        'gene_weights': gene_weight_dict,
+        'anisotropy_score': anisotropy_df
     }   
 
-    #map anisotropy score back to adata.obs
-    adata.obs[f'anisotropy_score'] = adata.obs[group].map(anisotropy_score).astype(float)
+    
 
 
 def plot_anisotropy_heatmap(adata, uns_key = 'Trajantula', binary = False, dim_prefix = 'PC '):
