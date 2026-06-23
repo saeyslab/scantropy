@@ -17,6 +17,8 @@ pip install anndata numpy pandas scipy matplotlib seaborn statsmodels gseapy
 
 ## How to use?
 
+*Temporary:* please be sure to have the dependencies listed above installed and to move the file `trajantula.py` in your current working folder, then import it
+
 ### Quick Start
 
 ```python
