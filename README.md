@@ -63,14 +63,14 @@ top_results = tnt.top_n_results(adata, n=5, annotate=False) #annotate = True if 
 
 ## Parameters
 
-### `run_trajantula(adata, group, obsm='X_pca', uns_key='Trajantula', local_weights=True)`
+`run_trajantula(adata, group, obsm='X_pca', uns_key='Trajantula', local_weights=True)`
 
 - **group** (str): Column name in `adata.obs` defining cell groups
 - **obsm** (str): Key in `adata.obsm` containing embeddings (default: PCA)
 - **uns_key** (str): Where to store results in `adata.uns`
 - **local_weights** (bool): If True, compute gene weights specific to each group; if False, use global PCA loadings
 
-### `top_n_results(adata, uns_key='Trajantula', n=5, dim_prefix='PC ', annotate=False)`
+`top_n_results(adata, uns_key='Trajantula', n=5, dim_prefix='PC ', annotate=False)`
 
 - **n** (int or 'full'): Number of top anisotropic dimensions to return
 - **annotate** (bool): Add gene set enrichment annotations (requires gseapy)
