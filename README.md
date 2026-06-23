@@ -19,7 +19,7 @@ pip install anndata numpy pandas scipy matplotlib seaborn statsmodels gseapy
 
 *Temporary:* please be sure to have the dependencies listed above installed and to move the file `trajantula.py` in your current working folder, then import it
 
-Input if TRAJantula is an anndata with a valid PCA (single sample) or a PCA built from a batch-corrected count matrix (e.g. from scVI, Scanorama, combat)
+Input of TRAJantula is an AnnData with a valid PCA (single sample) or a PCA built from a batch-corrected count matrix (e.g. from scVI, Scanorama, combat)
 ### Quick Start
 
 ```python
