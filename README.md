@@ -1,4 +1,4 @@
-# TRAJantula: Trajectory Anisotropy Detection
+# TRAJantula: 
 
 Detect directional bias (anisotropy) in single-cell gene expression trajectories across cell groups using statistical testing and False Discovery Rate (FDR) correction.
 
@@ -23,7 +23,7 @@ pip install anndata numpy pandas scipy matplotlib seaborn statsmodels gseapy
 import anndata as ad
 import trajantula as tnt
 
-# Load your data (must have PCA computed)
+# Load your data (must have PCA computed or compute vias sc.pp.pca())
 adata = ad.read_h5ad('your_data.h5ad')
 
 # Run TRAJantula analysis
@@ -45,10 +45,11 @@ tnt.run_trajantula(adata,
                    local_weights=True)         # Use local gene weights
 
 # 2. Visualize anisotropic PCs
-tnt.plot_anisotropy_heatmap(adata)  # Heatmap of anisotropy scores
+tnt.plot_anisotropy_heatmap(adata)  # Heatmap of anisotropy scores 
+tnt.plot_anisotropy_heatmap(adata, binary = True)  # Heatmap of test results (positive vs negative)
 
 # 3. Extract and annotate top results
-top_results = tnt.top_n_results(adata, n=5, annotate=True)
+top_results = tnt.top_n_results(adata, n=5, annotate=False) #annotate = True if you want gsea annotations
 # Returns: top 5 anisotropic PCs with gene set enrichment
 ```
 
