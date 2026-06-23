@@ -1,4 +1,4 @@
-# TRAJantula: 
+# TRAJantula
 
 Detect directional bias (anisotropy) in single-cell gene expression trajectories across cell groups using statistical testing and False Discovery Rate (FDR) correction.
 
@@ -19,6 +19,7 @@ pip install anndata numpy pandas scipy matplotlib seaborn statsmodels gseapy
 
 *Temporary:* please be sure to have the dependencies listed above installed and to move the file `trajantula.py` in your current working folder, then import it
 
+Input if TRAJantula is an anndata with a valid PCA (single sample) or a PCA built from a batch-corrected count matrix (e.g. from scVI, Scanorama, combat)
 ### Quick Start
 
 ```python
@@ -31,9 +32,9 @@ adata = ad.read_h5ad('your_data.h5ad')
 # Run TRAJantula analysis
 tnt.run_trajantula(adata, group='cell_type')  # Specify your cell group column
 
-# Access results
-print(adata.obs['anisotropy_score'])  # Per-cell anisotropy scores
+# Access & plot results
 anisotropy_df = adata.uns['Trajantula']['anisotropy_score']  # Per-group summary
+sc.pl.umap(adata) #umap should be already computed
 ```
 
 ### Full Workflow
