@@ -105,7 +105,7 @@ def run_trajantula(adata, group, obsm = 'X_pca', uns_key = 'Trajantula', local_w
     
 
 
-def plot_anisotropy_heatmap(adata, uns_key = 'Trajantula', binary = False, dim_prefix = 'PC '):
+def plot_anisotropy_heatmap(adata, uns_key = 'Trajantula', binary = False, dim_prefix = 'PC ', figsize=(12, 4)):
 
     obsm_key = adata.uns[uns_key]['obsm_key']
     if binary:
@@ -121,7 +121,7 @@ def plot_anisotropy_heatmap(adata, uns_key = 'Trajantula', binary = False, dim_p
     heatmap_df = pd.DataFrame(results, index=idx)
 
     # Plot the heatmap
-    plt.figure(figsize=(12, 4))
+    plt.figure(figsize=figsize)
     sns.heatmap(heatmap_df.T, cmap=cmap, cbar=cbar, linewidths=.5)
     plt.title("Anisotropy scores across cell types")
     plt.tight_layout()
