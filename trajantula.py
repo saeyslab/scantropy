@@ -79,8 +79,13 @@ def run_trajantula(adata, group, obsm = 'X_pca', uns_key = 'Trajantula', local_w
             gxcell_sub = adata.X.T[:,mask]
             cellxPC_sub = adata[mask].obsm[obsm]
             gxPC_sub = gxcell_sub @ cellxPC_sub
-            #scale columns of gxPC_sub between -1 and 1
+
+            #OR scale by the number of cells in the group
+            gxPC_sub = gxPC_sub / cellxPC_sub.shape[0]
+
+            #OR scale columns of gxPC_sub between -1 and 1
             #gxPC_sub = (gxPC_sub - np.min(gxPC_sub, axis=0)) / (np.max(gxPC_sub, axis=0) - np.min(gxPC_sub, axis=0)) * 2 - 1
+
             gene_weight_dict[group_name] = gxPC_sub
         else:
             #use global PC loadings as gene weights for this group (not specific to the subset of cells in this group)
@@ -207,16 +212,15 @@ def annotate_top_n_results(df, weight_dict, gene_id, database = 'GO_Biological_P
 
         with redirect_stderr(StringIO()):
             try:
-                pos_res = gseapy.prerank(rnk=pos_rnk, gene_sets='MSigDB_Hallmark_2020', min_size=gsea_min_size, max_size=gsea_max_size, seed=seed, sample_norm_method=None)
+                pos_res = gseapy.prerank(rnk=pos_rnk, gene_sets=database, min_size=gsea_min_size, max_size=gsea_max_size, seed=seed, sample_norm_method=None)
                 pos_res = pos_res.res2d['Term'].head(n_annotations).to_list()
-                # return pos_res
             except:
                 pos_res = pos_rnk.head(n_annotations).index.tolist()  # if no results, return top n_annotations genes
 
             results_pos.append(pos_res)
 
             try:
-                neg_res = gseapy.prerank(rnk=neg_rnk, gene_sets='MSigDB_Hallmark_2020', min_size=gsea_min_size, max_size=gsea_max_size, seed=seed, sample_norm_method=None)
+                neg_res = gseapy.prerank(rnk=neg_rnk, gene_sets=database, min_size=gsea_min_size, max_size=gsea_max_size, seed=seed, sample_norm_method=None)
                 neg_res = neg_res.res2d['Term'].head(n_annotations).to_list()
             except:
                 neg_res = neg_rnk.head(n_annotations).index.tolist() 
