@@ -6,7 +6,7 @@ import seaborn as sns
 from statsmodels.stats.multitest import multipletests
 
 
-def test_anisotropy_fdr(data):
+def test_anisotropy(data, alpha = 0.1):
 
     N= data.shape[0]
     m = data.shape[1]
@@ -30,8 +30,7 @@ def test_anisotropy_fdr(data):
     Es = np.array(Ts) / sigma_hat
 
     # one-tailed FDR correction for high-variance PCs only. In this setup, high variance in PC k -> smaller Es[k]
-    #     
-    alpha = .01
+     
     shape, theta = N*(m-1)/2, 2/(N*(m-1))
     var = sp.stats.gamma(shape, scale=theta)
 
@@ -64,7 +63,7 @@ def run_trajantula(adata, group, obsm = 'X_pca', uns_key = 'Trajantula', local_w
         x = adata[adata.obs[group] == group_name].obsm[obsm]
         
         #run test
-        Es, rejected, pvals_corrected = test_anisotropy_fdr(x)
+        Es, rejected, pvals_corrected = test_anisotropy(x)
         
         #store test results
         Es_results[group_name] = Es
@@ -79,12 +78,24 @@ def run_trajantula(adata, group, obsm = 'X_pca', uns_key = 'Trajantula', local_w
             gxcell_sub = adata.X.T[:,mask]
             cellxPC_sub = adata[mask].obsm[obsm]
             gxPC_sub = gxcell_sub @ cellxPC_sub
+            
+            # genes x PCs matrix of Pearson correlation coefficients (range: [-1, 1]) - Note: sparse-aware implementation
+            n = mask.sum()
+            Sc = cellxPC_sub - cellxPC_sub.mean(0, keepdims=True)          # center scores (dense, small)
+            sigma_pc = Sc.std(0, ddof=1)                                    # (n_PCs,)
 
-            #OR scale by the number of cells in the group
-            gxPC_sub = gxPC_sub / cellxPC_sub.shape[0]
+            mu_g  = np.asarray(gxcell_sub.mean(axis=1)).ravel()             # per-gene mean (sparse-aware)
+            var_g = np.asarray(gxcell_sub.multiply(gxcell_sub).mean(axis=1)).ravel() - mu_g**2 # per-gene variance (sparse-aware)
+            sigma_g = np.sqrt(np.clip(var_g * n/(n-1), 0, None))            # per-gene sd, ddof=1
 
-            #OR scale columns of gxPC_sub between -1 and 1
-            #gxPC_sub = (gxPC_sub - np.min(gxPC_sub, axis=0)) / (np.max(gxPC_sub, axis=0) - np.min(gxPC_sub, axis=0)) * 2 - 1
+            gxPC_sub = (gxcell_sub @ Sc) / (n - 1)                          # covariance (score already centered, X need not be)
+            gxPC_sub = gxPC_sub / (sigma_g[:, None] * sigma_pc[None, :] + 1e-8)   # -> Pearson r, genes x PCs
+
+            #OPTIONAL: flag unreliable genes (too few expressing cells, or ~zero variance)
+            n_expressed = np.asarray((gxcell_sub > 0).sum(axis=1)).ravel()  # cells expressing each gene
+            valid = (n_expressed >= 10) & (sigma_g > 1e-8)                  # <-- the floor/filter
+            gxPC_sub[~valid, :] = 0
+
 
             gene_weight_dict[group_name] = gxPC_sub
         else:
@@ -106,8 +117,6 @@ def run_trajantula(adata, group, obsm = 'X_pca', uns_key = 'Trajantula', local_w
         'gene_weights': gene_weight_dict,
         'anisotropy_score': anisotropy_df
     }   
-
-    
 
 
 def plot_anisotropy_heatmap(adata, uns_key = 'Trajantula', binary = False, dim_prefix = 'PC ', figsize=(12, 4)):
@@ -132,7 +141,7 @@ def plot_anisotropy_heatmap(adata, uns_key = 'Trajantula', binary = False, dim_p
     plt.tight_layout()
     plt.show()
 
-def top_n_results(adata, uns_key = 'Trajantula', n=5, dim_prefix = 'PC ', annotate = False):
+def top_n_results(adata, uns_key = 'Trajantula', n=5, dim_prefix = 'PC ', annotate = False, database = 'GO_Biological_Process_2026'):
 
     if uns_key not in adata.uns:
         raise ValueError(f"`adata.uns['{uns_key}']` not found. Run `run_trajantula()` first.")
@@ -167,12 +176,12 @@ def top_n_results(adata, uns_key = 'Trajantula', n=5, dim_prefix = 'PC ', annota
     df = df[df["rejected"] == True]
 
     if annotate:
-        df = annotate_top_n_results(df, adata.uns[uns_key]['gene_weights'], adata.var.index)
+        df = annotate_top_n_results(df, adata.uns[uns_key]['gene_weights'], adata.var.index, database = database)
     if n == 'full':
         return df.reset_index(drop=True)
     return df.head(n).reset_index(drop=True)
 
-def annotate_top_n_results(df, weight_dict, gene_id, database = 'GO_Biological_Process_2026', n_genes = 100, gsea_min_size=10, gsea_max_size=500, seed=42, n_annotations = 3):
+def annotate_top_n_results(df, weight_dict, gene_id, database = 'GO_Biological_Process_2026', n_genes = 100, gsea_min_size=3, gsea_max_size=100, seed=42, n_annotations = 5):
     """Annotate the top n results from the Trajantula analysis using gseapy. Returns a DataFrame with the top annotations for each group and dimension.
     
     df: DataFrame containing the top n results from the Trajantula analysis, output of tnt.top_n_results()
@@ -230,95 +239,6 @@ def annotate_top_n_results(df, weight_dict, gene_id, database = 'GO_Biological_P
     df['positive_gsea'] = results_pos
     df['negative_gsea'] = results_neg
     return df
-
-def local_projection_coefficients(adata, embedding="X_umap", top_n=5, uns_key="Trajantula"):
-    """Compute local linear coefficients for the top anisotropic dimensions in embedding space.
-    This version uses the `group` key stored in `adata.uns['Trajantula']` to select the obs column.
-    """
-    top_dims = top_n_results(adata, n=top_n, uns_key=uns_key)
-    
-    if top_dims.empty:
-        return top_dims
-    
-    if embedding not in adata.obsm:
-        raise ValueError(f"`{embedding}` not found in `adata.obsm`.")
-    if uns_key not in adata.uns:
-        raise ValueError(f"`adata.uns['{uns_key}']` not found. Run `run_trajantula()` first.")
-    
-    traj = adata.uns[uns_key]
-    obsm_key = traj.get("obsm_key")
-    if not isinstance(obsm_key, str) or obsm_key not in adata.obsm:
-        raise ValueError("Invalid/missing `adata.uns['Trajantula']['obsm_key']`.")
-    
-    # Use explicit group key stored in `uns` instead of inferring
-    group_key = traj.get("group")
-    if not isinstance(group_key, str) or group_key not in adata.obs:
-        raise ValueError("Invalid/missing `adata.uns['Trajantula']['group']` (must be an `adata.obs` column name).")
-    
-    embed_coords = np.asarray(adata.obsm[embedding], dtype=float)[:, :2]
-    scores = np.asarray(adata.obsm[obsm_key], dtype=float)
-    labels = adata.obs[group_key].astype(str).to_numpy()
-    coefficients = []
-    
-    for _, row in top_dims.iterrows():
-        cell_type = str(row["group"])
-        dim_name = str(row["dim"])
-        dim_idx = int(dim_name.replace("PC ", "").strip()) - 1 #top_n_results already adds 1 to the index for human-readable format, this converts back to 0-based index
-        
-        if dim_idx < 0 or dim_idx >= scores.shape[1]:
-            coefficients.append({"coef_1": np.nan, "coef_2": np.nan})
-            continue
-        
-        mask = labels == cell_type
-        xy = embed_coords[mask]
-        dim_scores = scores[mask, dim_idx]
-        
-        design_matrix = np.column_stack([xy[:, 0], xy[:, 1], np.ones(len(dim_scores))])
-        coeffs = np.linalg.lstsq(design_matrix, dim_scores, rcond=None)[0] #design matrix = [x, y, intercept]; where x and y are the embedding coordinates. dim_scores = scores for the anisotropic dimension
-        
-
-        coefficients.append({"coef_1": coeffs[0], "coef_2": coeffs[1]})
-    
-    result = top_dims.copy()
-    result = pd.concat([result, pd.DataFrame(coefficients)], axis=1)
-    return result
-
-
-def plot_local_anisotropy(adata, uns_key="Trajantula", embedding="X_umap", top_n = 5):
-    traj = adata.uns.get(uns_key, {})
-    group_key = traj.get("group")
-    if group_key is None:
-        raise ValueError(f"`adata.uns['{uns_key}']['group']` is missing.")
-
-    coeffs = local_projection_coefficients(adata, embedding=embedding, top_n=top_n)
-    emb = np.asarray(adata.obsm[embedding])[:, :2]
-    labels = adata.obs[group_key].astype(str).to_numpy()
-    groups = pd.unique(coeffs["group"].astype(str))
-    colors = dict(zip(groups, sns.color_palette("tab20", n_colors=len(groups))))
-
-    fig, ax = plt.subplots(figsize=(6, 5))
-    ax.scatter(emb[:, 0], emb[:, 1], s=8, c="lightgray", alpha=0.6)
-
-    for row in coeffs.itertuples(index=False):
-        mask = labels == str(row.group)
-        if not mask.any():
-            continue
-        center = emb[mask].mean(axis=0)
-        vec = np.array([row.coef_1, row.coef_2], dtype=float)
-        norm = np.linalg.norm(vec)
-        if norm > 0:
-            radius = np.quantile(np.linalg.norm(emb[mask] - center, axis=1), 0.9)
-            vec *= 0.8 * radius / norm
-        color = colors.get(str(row.group), "black")
-        ax.quiver(center[0], center[1], vec[0], vec[1], angles="xy", scale_units="xy", scale=1, color=color)
-        ax.text(center[0] + 1.2 * vec[0], center[1] + 1.2 * vec[1], str(row.dim), color=color, fontsize=9)
-
-    for g, c in colors.items():
-        ax.plot([], [], color=c, lw=2, label=g)
-    ax.legend(title=group_key, loc="upper left", bbox_to_anchor=(1.02, 1), frameon=False)
-    ax.set(xlabel=f"{embedding} 1", ylabel=f"{embedding} 2", aspect="equal")
-    plt.tight_layout()
-    plt.show()
 
 def plot_anisotropic_genes(adata, uns_key="Trajantula", top_n_dims=5, top_n_genes=20):
     top_dims = top_n_results(adata, uns_key=uns_key, n=top_n_dims)
