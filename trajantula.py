@@ -43,6 +43,7 @@ def test_anisotropy(data, alpha = 0.1):
 
     return Es, rejected, pvals_corrected
 
+
 def run_trajantula(adata, group, obsm = 'X_pca', uns_key = 'Trajantula', local_weights = True):
     
     Es_results = {}
@@ -53,7 +54,7 @@ def run_trajantula(adata, group, obsm = 'X_pca', uns_key = 'Trajantula', local_w
     anisotropy_score = {}
     gene_weight_dict = {}
 
-    if 'pca' not in adata.uns or 'variance_ratio' not in adata.uns['pca']:
+    if 'pca' not in adata.uns or 'variance' not in adata.uns['pca']:
         raise ValueError("PCA results not found in `adata.uns['pca']`. Please run PCA before running Trajantula.")
     variance_exp = adata.uns['pca']['variance']
 
@@ -70,7 +71,7 @@ def run_trajantula(adata, group, obsm = 'X_pca', uns_key = 'Trajantula', local_w
         rejected_results[group_name] = rejected
         pvals_corrected_results[group_name] = pvals_corrected
 
-        #store anistropy score
+        #store anisotropy score
         anisotropy_score[group_name] = np.sum(variance_exp[rejected] * np.maximum(1-Es[rejected],0))
 
         if local_weights : 
@@ -95,7 +96,6 @@ def run_trajantula(adata, group, obsm = 'X_pca', uns_key = 'Trajantula', local_w
             n_expressed = np.asarray((gxcell_sub > 0).sum(axis=1)).ravel()  # cells expressing each gene
             valid = (n_expressed >= 10) & (sigma_g > 1e-8)                  # <-- the floor/filter
             gxPC_sub[~valid, :] = 0
-
 
             gene_weight_dict[group_name] = gxPC_sub
         else:
