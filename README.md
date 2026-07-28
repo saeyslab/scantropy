@@ -20,7 +20,7 @@ $ pip install scantropy
 
 Alternatively, you can install from github
 ```python
-pip install git+https://github.com/LuLeom/scantropy.git@dev
+python -m pip install git+https://github.com/LuLeom/scantropy.git@dev
 ```
 
 TODO: Add a brief example of how to use the package to this section

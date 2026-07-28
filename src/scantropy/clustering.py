@@ -10,11 +10,11 @@ import numpy as np
 DEFAULT_TARGET_CLUSTER_SIZES = [500, 450, 400, 350, 300, 250, 200, 150, 100, 50]
 
 def build_hierarchical_cluster_labels(data: np.ndarray,
-                                       method: str ='ward',
-                                       metric: str ='euclidean',
-                                       dims: int | None = None,
-                                       target_cluster_sizes: list[int] | None = None,
-                                       ) -> dict[str, np.ndarray]:
+                                      method: str ='ward',
+                                      metric: str ='euclidean',
+                                      dims: int | None = None,
+                                      target_cluster_sizes: list[int] | None = None,
+                                      ) -> dict[str, np.ndarray]:
     """
     Perform hierarchical clustering on the data and return cluster labels for different granularities.
 
