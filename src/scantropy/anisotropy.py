@@ -18,11 +18,10 @@ def multiscale_anisotropy(data: np.ndarray,
                           method: str = 'ward',
                           metric: str = 'euclidean',
                           dims: int | None = None,
-                          return_results: bool = False) -> pd.DataFrame | np.ndarray:
+                          return_results: bool = False) -> np.ndarray | tuple[pd.DataFrame, pd.DataFrame]:
     
     cluster_labels = build_hierarchical_cluster_labels(data, method=method, metric=metric, dims=dims)
-    #continua computando il trajantula score
-    
+        
     #initilize a empty dataframe
     df_hier_scores = pd.DataFrame()
 
@@ -33,18 +32,20 @@ def multiscale_anisotropy(data: np.ndarray,
         for group in np.unique(labels):
             mask = labels == group
             x = data[mask]
-            Es, rejected, _ = tnt.test_anisotropy(x)
+            Es, rejected, _ = test_anisotropy(x)
             cell_scores[mask] = compute_anisotropy_score(variance_exp, Es, rejected)
 
-        #minmax scale for cell scores for each hierarchy
-        cell_scores = (cell_scores - cell_scores.min()) / (cell_scores.max() - cell_scores.min())
+        #MinMax scale for cell scores for each hierarchy
+        span = cell_scores.max() - cell_scores.min() #avoids division by zero in case all the scores are the same
+        cell_scores = np.zeros_like(cell_scores) if span == 0 else (cell_scores - cell_scores.min()) / span
         df_hier_scores[hier] = cell_scores
     
     #add a columns to df which stores the average over alla the hierarchies
     df_hier_scores['anisotropy_score_tot'] = df_hier_scores.mean(axis=1)
 
     if return_results:
-        return df_hier_scores
+        df_clusters = pd.DataFrame(cluster_labels)
+        return df_hier_scores, df_clusters
     else:
         return df_hier_scores['anisotropy_score_tot'].to_numpy()
 
