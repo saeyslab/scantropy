@@ -39,6 +39,14 @@ def test_anisotropy(data: np.ndarray,
     m = data.shape[1]
     X=data
 
+    # Skip the statistical test for very small sample sizes.
+    if N < 20:
+        
+        Es = np.ones(m, dtype=float)
+        rejected = np.zeros(m, dtype=bool)
+        pvals_corrected = np.full(m, 1.0, dtype=float)
+        return Es, rejected, pvals_corrected
+
     # center data
     mu_hat = np.mean(X, axis=0)
     Y = np.square(X - mu_hat)

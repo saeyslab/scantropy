@@ -22,8 +22,7 @@ def multiscale_anisotropy(data: np.ndarray,
     
     cluster_labels = build_hierarchical_cluster_labels(data, method=method, metric=metric, dims=dims)
         
-    #initilize a empty dataframe
-    df_hier_scores = pd.DataFrame()
+    df_hier_scores = pd.DataFrame() #store the anisotropy scores for each granularity level
 
     for hier,labels in cluster_labels.items():
 
