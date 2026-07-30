@@ -7,20 +7,6 @@ Used for multi-scale analysis of anisotropy in the data.
 from scipy.cluster.hierarchy import linkage, cut_tree
 import numpy as np
 
-
-# def compute_target_clusters(n_obs: int,
-#                             n_levels: int = 5,
-#                             param_min_granularity: int = 2,
-#                             param_max_granularity: int = 50) -> list[int]:
-    
-#     upper = max(param_min_granularity, n_obs // param_min_granularity)
-#     lower = max(param_min_granularity, n_obs // param_max_granularity)
-#     lower = min(lower, upper)
-
-#     sizes = np.linspace(upper, lower, num=n_levels)
-#     return sorted({max(2, min(n_obs, int(round(size)))) for size in sizes}, reverse=True)
-
-
 def build_hierarchical_cluster_labels(data: np.ndarray,
                                       method: str ='ward',
                                       metric: str ='euclidean',
