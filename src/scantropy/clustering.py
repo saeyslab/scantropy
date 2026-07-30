@@ -47,7 +47,7 @@ def build_hierarchical_cluster_labels(data: np.ndarray,
     granularity_max : int, optional
         The maximum number of clusters to consider (default is 30).
     granularity_levels : list of int, optional
-        Number of granularity levels to consider (default is 5).
+        Number of granularity levels to consider (default is 5). The multi-scale clustering will be performed using a geometric progression between granularity_min and granularity_max with granularity_levels steps.
 
     Returns
     -------
@@ -58,14 +58,10 @@ def build_hierarchical_cluster_labels(data: np.ndarray,
     if dims is not None:
         data = data[:, :dims]
 
-
-    n_obs = data.shape[0]
+    #Define different cluster granularities based on the n. of cells in each cluster
+    cluster_levels = np.geomspace(granularity_min, granularity_max, num=granularity_levels).astype(int)
 
     Z = linkage(data, method=method, metric=metric)
-
-    #Define different cluster granularities based on the n. of cells in each cluster
-    # cluster_levels = sorted({max(2,round(n_obs/size)) for size in target_cluster_sizes})
-    cluster_levels = np.geomspace(granularity_min, granularity_max, num=granularity_levels).astype(int)
 
     # Cut the dendrogram at each requested number of clusters
     cuts = cut_tree(Z, n_clusters=cluster_levels)
