@@ -2,7 +2,7 @@
 """
 
 from .core import test_anisotropy
-from .clustering import build_hierarchical_cluster_labels
+from .clustering import build_birch_cluster_labels, build_bkm_cluster_labels, build_hierarchical_cluster_labels
 import numpy as np
 import pandas as pd
 
@@ -20,8 +20,10 @@ def multiscale_anisotropy(data: np.ndarray,
                           dims: int | None = None,
                           return_results: bool = False) -> np.ndarray | tuple[pd.DataFrame, pd.DataFrame]:
     
-    cluster_labels = build_hierarchical_cluster_labels(data, method=method, metric=metric, dims=dims)
-        
+    #cluster_labels = build_hierarchical_cluster_labels(data, method=method, metric=metric, dims=dims)
+    #cluster_labels = build_bkm_cluster_labels(data)
+    cluster_labels = build_birch_cluster_labels(data)
+
     df_hier_scores = pd.DataFrame() #store the anisotropy scores for each granularity level
 
     for hier,labels in cluster_labels.items():

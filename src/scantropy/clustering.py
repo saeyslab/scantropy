@@ -57,3 +57,74 @@ def build_hierarchical_cluster_labels(data: np.ndarray,
         cluster_labels[f"hier_{n_clusters}"] = cuts[:, i]
 
     return cluster_labels
+
+def build_birch_cluster_labels(data: np.ndarray,
+                                      dims: int | None = None,
+                                      granularity_min: int = 4,
+                                      granularity_max: int = 30,
+                                      granularity_levels: int = 5
+                                      ) -> dict[str, np.ndarray]:
+    """
+    Perform multi-scale clustering on the data and return cluster labels for different granularities.
+    Uses BIRCH for better computational efficiency while keeping hard labels for every point.
+    """
+
+    from sklearn.cluster import Birch
+
+    if dims is not None:
+        data = data[:, :dims]
+
+    cluster_levels = np.geomspace(granularity_min,
+        granularity_max,
+        num=granularity_levels
+    ).astype(int)
+
+    #Avoid duplicates (deletes them)
+    cluster_levels = np.array(sorted(set(cluster_levels.tolist())))
+
+    cluster_labels = {}
+    for n_clusters in cluster_levels:
+        model = Birch(
+            threshold=0.5,
+            branching_factor=50,
+            n_clusters=int(n_clusters)
+        )
+        labels = model.fit_predict(data)
+        cluster_labels[f"hier_{n_clusters}"] = labels
+
+    return cluster_labels
+
+def build_bkm_cluster_labels(data: np.ndarray,
+                                      dims: int | None = None,
+                                      granularity_min: int = 4,
+                                      granularity_max: int = 30,
+                                      granularity_levels: int = 5
+                                      ) -> dict[str, np.ndarray]:
+    """
+    Perform multi-scale clustering on the data and return cluster labels for different granularities.
+    Uses Bisecting K-Means for high computational efficiency while keeping hard labels for every point.
+    """
+
+    from sklearn.cluster import BisectingKMeans
+
+    if dims is not None:
+        data = data[:, :dims]
+
+    cluster_levels = np.geomspace(
+        granularity_min,
+        granularity_max,
+        num=granularity_levels
+    ).astype(int)
+
+    cluster_levels = np.unique(cluster_levels)
+
+    cluster_labels = {}
+    for n_clusters in cluster_levels:
+        model = BisectingKMeans(
+            n_clusters=int(n_clusters),
+            random_state=0
+        )
+        labels = model.fit_predict(data)
+        cluster_labels[f"hier_{n_clusters}"] = labels
+
+    return cluster_labels
