@@ -1,10 +1,9 @@
 """
-Perform hierarchical clustering on the data and return cluster labels for different granularities.
+Perform clustering on the data and return cluster labels for different granularities.
 
 Used for multi-scale analysis of anisotropy in the data.
 """
 
-from scipy.cluster.hierarchy import linkage, cut_tree
 import numpy as np
 
 def build_birch_cluster_labels(data: np.ndarray,
@@ -13,9 +12,35 @@ def build_birch_cluster_labels(data: np.ndarray,
                                       granularity_max: int = 30,
                                       granularity_levels: int = 5
                                       ) -> dict[str, np.ndarray]:
-    """
-    Perform multi-scale clustering on the data and return cluster labels for different granularities.
-    Uses BIRCH for better computational efficiency while keeping hard labels for every point.
+    """Build multi-scale cluster labels using sklearn.cluster.Birch.
+
+    Parameters
+    ----------
+    data : np.ndarray
+        Input array of shape ``(n_obs, n_features)``.
+    dims : int or None, optional
+        If provided, only the first ``dims`` columns of ``data`` are used.
+    granularity_min : int, optional
+        Minimum number of clusters to consider (inclusive). Default is 4.
+    granularity_max : int, optional
+        Maximum number of clusters to consider (inclusive). Default is 30.
+    granularity_levels : int, optional
+        Number of granularity levels to generate between ``granularity_min``
+        and ``granularity_max`` using a geometric progression. Default is 5.
+
+    Returns
+    -------
+    dict[str, np.ndarray]
+        Dictionary mapping keys of the form ``'hier_{n_clusters}'`` to 1-D
+        integer label arrays of length ``n_obs``, containing hard cluster
+        assignments produced by :class:`sklearn.cluster.Birch` for each
+        requested number of clusters.
+
+    Notes
+    -----
+    Duplicate cluster sizes produced by the geometric spacing are removed
+    before fitting. The Birch estimator is instantiated with
+    ``threshold=0.5`` and ``branching_factor=50``.
     """
 
     from sklearn.cluster import Birch
@@ -23,13 +48,8 @@ def build_birch_cluster_labels(data: np.ndarray,
     if dims is not None:
         data = data[:, :dims]
 
-    cluster_levels = np.geomspace(granularity_min,
-        granularity_max,
-        num=granularity_levels
-    ).astype(int)
-
-    #Avoid duplicates (deletes them)
-    cluster_levels = np.array(sorted(set(cluster_levels.tolist())))
+    cluster_levels = np.geomspace(granularity_min, granularity_max, num=granularity_levels).astype(int)
+    cluster_levels = np.array(sorted(set(cluster_levels.tolist()))) #Avoid duplicates (deletes them)
 
     cluster_labels = {}
     for n_clusters in cluster_levels:
