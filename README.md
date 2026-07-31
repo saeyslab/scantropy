@@ -12,7 +12,7 @@ scantropy is a project that (describe what it does here).
 
 ## Get started
 
-You can install this package into your preferred Python environment using pip:
+**NOT YET AVAILABLE** You can install this package into your preferred Python environment using pip:
 
 ```bash
 $ pip install scantropy
