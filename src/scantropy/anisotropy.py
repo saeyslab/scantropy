@@ -2,7 +2,7 @@
 """
 
 from .core import test_anisotropy
-from .clustering import build_birch_cluster_labels, build_bkm_cluster_labels, build_hierarchical_cluster_labels
+from .clustering import build_birch_cluster_labels#, build_bkm_cluster_labels, build_hierarchical_cluster_labels
 import numpy as np
 import pandas as pd
 
@@ -50,3 +50,46 @@ def multiscale_anisotropy(data: np.ndarray,
     else:
         return df_hier_scores['anisotropy_score_tot'].to_numpy()
 
+from scipy.cluster.hierarchy import fcluster
+import hdbscan
+import numpy as np
+
+def build_hierarchical_cluster_labels(data: np.ndarray,
+                                      method: str = 'ward',
+                                      metric: str = 'euclidean',
+                                      dims: int | None = None,
+                                      granularity_min: int = 4,
+                                      granularity_max: int = 30,
+                                      granularity_levels: int = 5
+                                      ) -> dict[str, np.ndarray]:
+    """
+    Perform multi-scale clustering on the data and return cluster labels for different granularities.
+    Uses HDBSCAN for the tree construction, then enforces a fixed number of clusters
+    by flat-cutting the single linkage tree.
+    """
+
+    if dims is not None:
+        data = data[:, :dims]
+
+    cluster_levels = np.geomspace(
+        granularity_min,
+        granularity_max,
+        num=granularity_levels
+    ).astype(int)
+    cluster_levels = np.unique(cluster_levels)
+
+    clusterer = hdbscan.HDBSCAN(
+        metric=metric,
+        min_cluster_size=2,
+        allow_single_cluster=True
+    )
+    clusterer.fit(data)
+
+    Z = clusterer.single_linkage_tree_.to_numpy()
+
+    cluster_labels = {}
+    for n_clusters in cluster_levels:
+        labels = fcluster(Z, t=int(n_clusters), criterion='maxclust') - 1
+        cluster_labels[f"hier_{n_clusters}"] = labels.astype(int)
+
+    return cluster_labels
