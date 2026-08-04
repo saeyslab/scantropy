@@ -16,6 +16,11 @@ def compute_anisotropy_score(variance_exp: np.ndarray,
 def multiscale_anisotropy(data: np.ndarray,
                           variance_exp: np.ndarray,
                           dims: int | None = None,
+                          granularity_min: int = 4,
+                          granularity_max: int = 30,
+                          granularity_levels: int = 5,
+                          threshold: float = 0.5,
+                          branching_factor: int = 50,
                           return_results: bool = False) -> np.ndarray | tuple[pd.DataFrame, pd.DataFrame]:
     """Compute anisotropy scores for each observation across multiple cluster granularities.
 
@@ -27,6 +32,17 @@ def multiscale_anisotropy(data: np.ndarray,
         1-D array of per-feature variance explained (length n_features).
     dims : int or None, optional
         Use first ``dims`` features for clustering. Default is ``None``.
+    granularity_min : int, optional
+        Minimum number of clusters to consider (inclusive). Default is 4.
+    granularity_max : int, optional
+        Maximum number of clusters to consider (inclusive). Default is 30.
+    granularity_levels : int, optional
+        Number of granularity levels to generate between ``granularity_min``
+        and ``granularity_max`` using a geometric progression. Default is 5.
+    threshold : float, optional
+        Birch threshold used for clustering. Default is 0.5.
+    branching_factor : int, optional
+        Birch branching factor used for clustering. Default is 50.
     return_results : bool, optional
         If True, return ``(df_hier_scores, df_clusters)``. Otherwise return a
         1-D NumPy array of aggregated per-observation scores.
@@ -42,7 +58,15 @@ def multiscale_anisotropy(data: np.ndarray,
     Per-hierarchy scores are min-max scaled independently before averaging.
     """
 
-    cluster_labels = build_birch_cluster_labels(data, dims = dims) 
+    cluster_labels = build_birch_cluster_labels(
+        data,
+        dims=dims,
+        granularity_min=granularity_min,
+        granularity_max=granularity_max,
+        granularity_levels=granularity_levels,
+        threshold=threshold,
+        branching_factor=branching_factor,
+    )
 
     df_hier_scores = pd.DataFrame() #store the anisotropy scores for each granularity level
 

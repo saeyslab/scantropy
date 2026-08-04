@@ -10,7 +10,9 @@ def build_birch_cluster_labels(data: np.ndarray,
                                       dims: int | None = None,
                                       granularity_min: int = 4,
                                       granularity_max: int = 30,
-                                      granularity_levels: int = 5
+                                      granularity_levels: int = 5,
+                                      threshold: float = 0.5,
+                                      branching_factor: int = 50
                                       ) -> dict[str, np.ndarray]:
     """Build multi-scale cluster labels using sklearn.cluster.Birch.
 
@@ -27,6 +29,10 @@ def build_birch_cluster_labels(data: np.ndarray,
     granularity_levels : int, optional
         Number of granularity levels to generate between ``granularity_min``
         and ``granularity_max`` using a geometric progression. Default is 5.
+    threshold : float, optional
+        Birch threshold used when fitting each hierarchy. Default is 0.5.
+    branching_factor : int, optional
+        Birch branching factor used when fitting each hierarchy. Default is 50.
 
     Returns
     -------
@@ -54,8 +60,8 @@ def build_birch_cluster_labels(data: np.ndarray,
     cluster_labels = {}
     for n_clusters in cluster_levels:
         model = Birch(
-            threshold=0.5,
-            branching_factor=50,
+            threshold=threshold,
+            branching_factor=branching_factor,
             n_clusters=int(n_clusters)
         )
         labels = model.fit_predict(data)
