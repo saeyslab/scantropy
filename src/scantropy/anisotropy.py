@@ -16,7 +16,7 @@ def compute_anisotropy_score(variance_exp: np.ndarray,
 def multiscale_anisotropy(data: np.ndarray,
                           variance_exp: np.ndarray,
                           dims: int | None = None,
-                          granularity_min: int = 4,
+                          granularity_min: int = 6,
                           granularity_max: int = 30,
                           granularity_levels: int = 5,
                           threshold: float = 0.5,
@@ -31,9 +31,9 @@ def multiscale_anisotropy(data: np.ndarray,
     variance_exp : np.ndarray
         1-D array of per-feature variance explained (length n_features).
     dims : int or None, optional
-        Use first ``dims`` features for clustering. Default is ``None``.
+        Use first ``dims`` features for clustering. Default is ``None``. When ``None``, all features are used.
     granularity_min : int, optional
-        Minimum number of clusters to consider (inclusive). Default is 4.
+        Minimum number of clusters to consider (inclusive). Default is 6.
     granularity_max : int, optional
         Maximum number of clusters to consider (inclusive). Default is 30.
     granularity_levels : int, optional
@@ -93,3 +93,57 @@ def multiscale_anisotropy(data: np.ndarray,
         return df_hier_scores, df_clusters
     else:
         return df_hier_scores['anisotropy_score_tot'].to_numpy()
+
+
+def group_anisotropy(data: np.ndarray,
+                     variance_exp: np.ndarray,
+                     groupby: np.ndarray,
+                     dims: int | None = None,
+                     verbose: bool = False,
+                     ) -> dict[str, float] | tuple[dict[str, float], dict[str, np.ndarray], dict[str, np.ndarray], dict[str, np.ndarray]]:
+    """Compute anisotropy scores for groups of observations based on a categorical variable.
+
+    Parameters
+    ----------
+    data : np.ndarray
+        Array of shape (n_obs, n_features).
+    variance_exp : np.ndarray
+        1-D array of per-feature variance explained (length n_features).
+    groupby : np.ndarray
+        1-D array of categorical group labels (length n_obs).
+    dims : int or None, optional
+        Use first ``dims`` features for clustering. Default is ``None``.
+    verbose : bool, optional
+        If True, return detailed results for each group. Default is False.
+    Returns
+    -------
+    dict[str, float] or (dict[str, float], dict[str, np.ndarray], dict[str, np.ndarray], dict[str, np.ndarray])
+        Dictionary mapping group labels to anisotropy scores or, when ``verbose`` is True,
+        a tuple containing dictionaries for anisotropy scores, rejected hypotheses, and corrected p-values for each group.
+    """
+    Es_results = {}
+    rejected_results = {}
+    pvals_corrected_results = {}
+
+    group_scores = {}
+
+    for group in np.unique(groupby):
+        mask = groupby == group
+        x = data[mask]
+        Es, rejected, pvals_corrected = test_anisotropy(x, alpha=0.5)
+        Es_results[group] = Es
+        rejected_results[group] = rejected
+        pvals_corrected_results[group] = pvals_corrected
+
+        group_scores[group] = compute_anisotropy_score(variance_exp, Es, rejected)
+
+    #minmax group score
+    group_scores_array = np.array(list(group_scores.values()))
+    group_scores_array = (group_scores_array - group_scores_array.min()) / (group_scores_array.max() - group_scores_array.min())
+    group_scores = dict(zip(group_scores.keys(), group_scores_array))
+
+    if verbose:
+        return group_scores, Es_results, rejected_results, pvals_corrected_results
+    else:
+        return group_scores
+    

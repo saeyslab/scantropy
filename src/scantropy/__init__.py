@@ -27,6 +27,6 @@ Add a docstring here for the init module.
 This might include a very brief description of the package,
 its purpose, and any important notes.
 """
-from .anisotropy import multiscale_anisotropy
+from .anisotropy import multiscale_anisotropy, group_anisotropy
 
-__all__ = ["multiscale_anisotropy"]
+__all__ = ["multiscale_anisotropy", "group_anisotropy"]
