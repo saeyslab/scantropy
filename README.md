@@ -8,14 +8,19 @@
 *TODO: the above badges that indicate python version and package version will only work if your package is on PyPI.
 If you don't plan to publish to PyPI, you can remove them.*
 
-scantropy is a project that (describe what it does here).
+scantropy is a lightweight toolkit for detecting anisotropy in tabular data, with a focus on high-dimensional feature structure and group-level comparisons.
+
+It provides two core workflows:
+
+- `multiscale_anisotropy(...)` to quantify anisotropy for each sample across multiple clustering scales.
+- `group_anisotropy(...)` to summarize anisotropy across categorical groups such as cell types, batches, or conditions.
 
 ## Get started
 
 **NOT YET AVAILABLE** You can install this package into your preferred Python environment using pip:
 
 ```bash
-$ pip install scantropy
+pip install scantropy
 ```
 
 Alternatively, you can install from github
@@ -23,13 +28,37 @@ Alternatively, you can install from github
 python -m pip install git+https://github.com/LuLeom/scantropy.git@dev
 ```
 
-TODO: Add a brief example of how to use the package to this section
+## Example
 
-To use scantropy in your code:
+Suppose you already have a numeric `data` matrix and a `var_exp` array containing the variance explained by each feature (for example from PCA):
 
 ```python
->>> import scantropy
->>> scantropy.hello_world()
+import numpy as np
+from scantropy import multiscale_anisotropy, group_anisotropy
+
+# data: shape (n_samples, n_features)
+# var_exp: shape (n_features,)
+# groupby: categorical labels of length n_samples
+
+# Sample-level anisotropy using default parameters
+anisotropy_score = multiscale_anisotropy(data, var_exp)
+
+# Group-level anisotropy using default parameters
+group_scores = group_anisotropy(data, var_exp, groupby)
+
+# Optional detailed outputs
+hierarchy_scores, cluster_labels = multiscale_anisotropy(
+    data,
+    var_exp,
+    return_results=True,
+)
+
+group_scores_verbose, es_by_group, rejected_by_group, pvals_by_group = group_anisotropy(
+    data,
+    var_exp,
+    groupby,
+    verbose=True,
+)
 ```
 ## Copyright
 

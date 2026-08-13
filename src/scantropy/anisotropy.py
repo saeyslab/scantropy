@@ -21,7 +21,7 @@ def multiscale_anisotropy(data: np.ndarray,
                           granularity_levels: int = 5,
                           threshold: float = 0.5,
                           branching_factor: int = 50,
-                          return_results: bool = False) -> np.ndarray | tuple[pd.DataFrame, pd.DataFrame]:
+                          return_clustering_results: bool = False) -> np.ndarray | tuple[pd.DataFrame, pd.DataFrame]:
     """Compute anisotropy scores for each observation across multiple cluster granularities.
 
     Parameters
@@ -33,9 +33,9 @@ def multiscale_anisotropy(data: np.ndarray,
     dims : int or None, optional
         Use first ``dims`` features for clustering. Default is ``None``. When ``None``, all features are used.
     granularity_min : int, optional
-        Minimum number of clusters to consider (inclusive). Default is 6.
+        Minimum number of clusters to consider for the multiscale clustering (inclusive). Default is 6.
     granularity_max : int, optional
-        Maximum number of clusters to consider (inclusive). Default is 30.
+        Maximum number of clusters to consider for the multiscale clustering (inclusive). Default is 30.
     granularity_levels : int, optional
         Number of granularity levels to generate between ``granularity_min``
         and ``granularity_max`` using a geometric progression. Default is 5.
@@ -43,7 +43,7 @@ def multiscale_anisotropy(data: np.ndarray,
         Birch threshold used for clustering. Default is 0.5.
     branching_factor : int, optional
         Birch branching factor used for clustering. Default is 50.
-    return_results : bool, optional
+    return_clustering_results : bool, optional
         If True, return ``(df_hier_scores, df_clusters)``. Otherwise return a
         1-D NumPy array of aggregated per-observation scores.
 
@@ -88,7 +88,7 @@ def multiscale_anisotropy(data: np.ndarray,
     #add a columns to df which stores the average over alla the hierarchies
     df_hier_scores['anisotropy_score_tot'] = df_hier_scores.mean(axis=1)
 
-    if return_results:
+    if return_clustering_results:
         df_clusters = pd.DataFrame(cluster_labels)
         return df_hier_scores, df_clusters
     else:
