@@ -1,7 +1,7 @@
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import scipy as sp
-import matplotlib.pyplot as plt
 import seaborn as sns
 from statsmodels.stats.multitest import multipletests
 
@@ -30,7 +30,7 @@ def test_anisotropy(data, alpha = 0.1):
     Es = np.array(Ts) / sigma_hat
 
     # one-tailed FDR correction for high-variance PCs only. In this setup, high variance in PC k -> smaller Es[k]
-     
+
     shape, theta = N*(m-1)/2, 2/(N*(m-1))
     var = sp.stats.gamma(shape, scale=theta)
 
@@ -45,12 +45,12 @@ def test_anisotropy(data, alpha = 0.1):
 
 
 def run_trajantula(adata, group, obsm = 'X_pca', uns_key = 'Trajantula', local_weights = True):
-    
+
     Es_results = {}
     rejected_results = {}
     pvals_corrected_results = {}
     obsm_key = obsm
-    
+
     anisotropy_score = {}
     gene_weight_dict = {}
 
@@ -59,13 +59,13 @@ def run_trajantula(adata, group, obsm = 'X_pca', uns_key = 'Trajantula', local_w
     variance_exp = adata.uns['pca']['variance']
 
     for group_name in np.unique(adata.obs[group]):
-        
+
         # subset cluster
         x = adata[adata.obs[group] == group_name].obsm[obsm]
-        
+
         #run test
         Es, rejected, pvals_corrected = test_anisotropy(x)
-        
+
         #store test results
         Es_results[group_name] = Es
         rejected_results[group_name] = rejected
@@ -74,12 +74,12 @@ def run_trajantula(adata, group, obsm = 'X_pca', uns_key = 'Trajantula', local_w
         #store anisotropy score
         anisotropy_score[group_name] = np.sum(variance_exp[rejected] * np.maximum(1-Es[rejected],0))
 
-        if local_weights : 
+        if local_weights :
             mask = (adata.obs[group] == group_name).to_numpy()
             gxcell_sub = adata.X.T[:,mask]
             cellxPC_sub = adata[mask].obsm[obsm]
             gxPC_sub = gxcell_sub @ cellxPC_sub
-            
+
             # genes x PCs matrix of Pearson correlation coefficients (range: [-1, 1]) - Note: sparse-aware implementation
             n = mask.sum()
             Sc = cellxPC_sub - cellxPC_sub.mean(0, keepdims=True)          # center scores (dense, small)
@@ -101,9 +101,9 @@ def run_trajantula(adata, group, obsm = 'X_pca', uns_key = 'Trajantula', local_w
         else:
             #use global PC loadings as gene weights for this group (not specific to the subset of cells in this group)
             gene_weight_dict[group_name] =adata.varm['PCs']
-            
+
     #map anisotropy score back to adata.obs
-    adata.obs[f'anisotropy_score'] = adata.obs[group].map(anisotropy_score).astype(float)
+    adata.obs['anisotropy_score'] = adata.obs[group].map(anisotropy_score).astype(float)
     #store as a DataFrame in adata.uns for easier access
     anisotropy_df = pd.DataFrame(list(anisotropy_score.values()), index=list(anisotropy_score.keys()), columns=['anisotropy_score'])
 
@@ -116,7 +116,7 @@ def run_trajantula(adata, group, obsm = 'X_pca', uns_key = 'Trajantula', local_w
         'group': group,
         'gene_weights': gene_weight_dict,
         'anisotropy_score': anisotropy_df
-    }   
+    }
 
 
 def plot_anisotropy_heatmap(adata, uns_key = 'Trajantula', binary = False, dim_prefix = 'PC ', figsize=(12, 4)):
@@ -130,7 +130,7 @@ def plot_anisotropy_heatmap(adata, uns_key = 'Trajantula', binary = False, dim_p
         results = adata.uns[uns_key]['Es']
         cmap = "Reds_r"
         cbar = True
-    
+
     idx = [f"{dim_prefix}{i+1}" for i in range(adata.obsm[obsm_key].shape[1])]
     heatmap_df = pd.DataFrame(results, index=idx)
 
@@ -145,32 +145,32 @@ def top_n_results(adata, uns_key = 'Trajantula', n=5, dim_prefix = 'PC ', annota
 
     if uns_key not in adata.uns:
         raise ValueError(f"`adata.uns['{uns_key}']` not found. Run `run_trajantula()` first.")
-    
+
     results = adata.uns[uns_key]
     results_cols = ['Es', 'rejected', 'pvals_corrected']
-    
+
 
     groups = list(results['Es'].keys())
     rows = []
-    
+
     for group in groups:
         ref = results['Es'].get(group)
         if ref is None:
             continue
-            
+
         n_dims = len(ref)
-        
+
         for i in range(n_dims):
             row = {"group": group, "dim": f"{dim_prefix}{i+1}", "dim_index": i}
-            
+
             for key in results_cols:
                 values = results[key].get(group)
                 row[key] = values[i] if values is not None else np.nan
-                
+
             rows.append(row)
 
     df = pd.DataFrame(rows, columns=["group", "dim", "dim_index"] + results_cols)
-    
+
 
     df = df.sort_values("Es", ascending=True)
     df = df[df["rejected"] == True]
@@ -196,9 +196,10 @@ def annotate_top_n_results(df, weight_dict, gene_id, database = 'GO_Biological_P
     """
     from contextlib import redirect_stderr
     from io import StringIO
-    import gseapy 
 
-    #initialize columns 
+    import gseapy
+
+    #initialize columns
     df['positive_gsea'] = None
     df['negative_gsea'] = None
     results_pos = []
@@ -232,10 +233,10 @@ def annotate_top_n_results(df, weight_dict, gene_id, database = 'GO_Biological_P
                 neg_res = gseapy.prerank(rnk=neg_rnk, gene_sets=database, min_size=gsea_min_size, max_size=gsea_max_size, seed=seed, sample_norm_method=None)
                 neg_res = neg_res.res2d['Term'].head(n_annotations).to_list()
             except:
-                neg_res = neg_rnk.head(n_annotations).index.tolist() 
-        
+                neg_res = neg_rnk.head(n_annotations).index.tolist()
+
             results_neg.append(neg_res)
-        
+
     df['positive_gsea'] = results_pos
     df['negative_gsea'] = results_neg
     return df
@@ -254,7 +255,7 @@ def plot_anisotropic_genes(adata, uns_key="Trajantula", top_n_dims=5, top_n_gene
     fig, axes = plt.subplots(len(rows), 1, figsize=(8, 5 * len(rows)), constrained_layout=True)
     axes = np.atleast_1d(axes)
 
-    for ax, row in zip(axes, rows):
+    for ax, row in zip(axes, rows, strict=False):
         weights = np.asarray(gene_weights[str(row.group)])
         if weights.shape[0] != len(adata.var_names):
             weights = weights.T
@@ -277,7 +278,7 @@ def plot_anisotropic_genes(adata, uns_key="Trajantula", top_n_dims=5, top_n_gene
         print("  positive:", ", ".join(adata.var_names[pos_idx].astype(str)))
 
         ax.axvline(0, color="0.5", lw=1)
-        for yi, gene, val in zip(y, genes, vals):
+        for yi, gene, val in zip(y, genes, vals, strict=False):
             color = "tab:blue" if val >= 0 else "tab:red"
             ax.hlines(yi, 0, val, color=color, lw=2)
             ax.plot(val, yi, "o", color=color, ms=4)
@@ -287,4 +288,4 @@ def plot_anisotropic_genes(adata, uns_key="Trajantula", top_n_dims=5, top_n_gene
         ax.set_xlabel("gene weight")
 
     plt.show()
-    
+
