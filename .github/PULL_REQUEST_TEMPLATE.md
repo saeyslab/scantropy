@@ -5,7 +5,7 @@
 ## Checklist before requesting a review
 - [ ] I have performed a self-review of my code
 
-- Check the correct box. Does this PR contain:
+- Check all that apply. Does this PR contain:
   - [ ] Breaking changes
   - [ ] New functionality
   - [ ] Major changes
