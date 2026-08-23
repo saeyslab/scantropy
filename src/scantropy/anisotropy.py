@@ -2,7 +2,7 @@
 """
 
 from .core import test_anisotropy
-from .clustering import build_birch_cluster_labels#, build_bkm_cluster_labels, build_hierarchical_cluster_labels
+from .clustering import build_birch_cluster_labels, build_metis_cluster_labels, build_bkm_cluster_labels, build_leiden_cluster_labels
 import numpy as np
 import pandas as pd
 
@@ -16,14 +16,14 @@ def compute_anisotropy_score(variance_exp: np.ndarray,
 def multiscale_anisotropy(data: np.ndarray,
                           variance_exp: np.ndarray,
                           dims: int | None = None,
-                          granularity_min: int = 6,
-                          granularity_max: int = 30,
+                          granularity_min: int = 5,
+                          granularity_max: int = 20,
                           granularity_levels: int = 5,
                           threshold: float = 0.5,
                           branching_factor: int = 50,
                           return_clustering_results: bool = False) -> np.ndarray | tuple[pd.DataFrame, pd.DataFrame]:
     """Compute anisotropy scores for each observation across multiple cluster granularities.
-
+    Uses birch clustering for small datasets (less than 20,000 observations) and metis clustering for larger datasets.
     Parameters
     ----------
     data : np.ndarray
@@ -58,15 +58,25 @@ def multiscale_anisotropy(data: np.ndarray,
     Per-hierarchy scores are min-max scaled independently before averaging.
     """
 
-    cluster_labels = build_birch_cluster_labels(
-        data,
-        dims=dims,
-        granularity_min=granularity_min,
-        granularity_max=granularity_max,
-        granularity_levels=granularity_levels,
-        threshold=threshold,
-        branching_factor=branching_factor,
-    )
+    if data.shape[0] < 0:
+        cluster_labels = build_birch_cluster_labels(
+            data,
+            dims=dims,
+            granularity_min=granularity_min,
+            granularity_max=granularity_max,
+            granularity_levels=granularity_levels,
+            threshold=threshold,
+            branching_factor=branching_factor
+        )
+    else:
+        # cluster_labels = build_metis_cluster_labels(
+        #     data,
+        #     dims=dims,
+        #     granularity_min=granularity_min,
+        #     granularity_max=granularity_max,
+        #     granularity_levels=granularity_levels,
+        # )
+        cluster_labels = build_leiden_cluster_labels(data)
 
     df_hier_scores = pd.DataFrame() #store the anisotropy scores for each granularity level
 
