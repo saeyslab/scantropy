@@ -54,8 +54,8 @@ def build_leiden_cluster_labels(data: np.ndarray,
     import leidenalg
     from sklearn.neighbors import kneighbors_graph
 
-    resolution_grid = np.geomspace(resolution_min, resolution_max, num=resolution_levels).astype(int)
-    resolution_grid = np.unique(resolution_grid) 
+    resolution_grid = np.geomspace(resolution_min, resolution_max, num=resolution_levels).astype(float).round(2)
+    resolution_grid = np.unique(resolution_grid)
 
     # Build a symmetric KNN similarity graph once, reused across all resolutions
     knn = kneighbors_graph(data, n_neighbors=n_neighbors, mode="distance", include_self=False)
