@@ -108,7 +108,7 @@ def build_leiden_cluster_labels_ad(adata: ad.AnnData,
         If specified, leiden looks at .obsp[.uns[neighbors_key]['connectivities_key']] for connectivities.
     key_added : str, optional
         Key in .obs where the leiden cluster labels will be stored. Default is 'scantropy_leiden_res'.
-    """""
+    """
 
     import scanpy as sc
 
