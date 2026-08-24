@@ -12,8 +12,8 @@ scantropy is a lightweight toolkit for detecting anisotropy in tabular data, wit
 
 It provides two core workflows:
 
-- `multiscale_anisotropy(...)` to quantify anisotropy for each sample across multiple clustering scales.
-- `group_anisotropy(...)` to summarize anisotropy across categorical groups such as cell types, batches, or conditions.
+- `multiscale_anisotropy(...)` to quantify anisotropy for each observation across multiple clustering scales.
+- `group_anisotropy(...)` to summarize anisotropy across categorical groups of observations (such as cell types) and visualize anisotropy across dimensions.
 
 ## Get started
 
@@ -25,41 +25,51 @@ pip install scantropy
 
 Alternatively, you can install from github
 ```python
-python -m pip install git+https://github.com/LuLeom/scantropy.git@dev
+python -m pip install git+https://github.com/LuLeom/scantropy.git@main
 ```
 
 ## Example
 
-Suppose you already have a numeric `data` matrix and a `var_exp` array containing the variance explained by each feature (for example from PCA):
-
 ```python
 import numpy as np
+import anndata as ad
 from scantropy import multiscale_anisotropy, group_anisotropy
 
-# data: shape (n_samples, n_features)
-# var_exp: shape (n_features,)
-# groupby: categorical labels of length n_samples
+# --- numpy input --------------------------------------------------------
+data = np.random.randn(100, 50)  # (n_samples, n_features)
 
-# Sample-level anisotropy using default parameters
-anisotropy_score = multiscale_anisotropy(data, var_exp)
+# per-sample anisotropy scores (aggregated across resolutions)
+scores = multiscale_anisotropy(data)
 
-# Group-level anisotropy using default parameters
-group_scores = group_anisotropy(data, var_exp, groupby)
-
-# Optional detailed outputs
-hierarchy_scores, cluster_labels = multiscale_anisotropy(
+# get detailed clustering results (returned only for numpy input)
+scores, res_scores_df, cluster_labels_df = multiscale_anisotropy(
     data,
-    var_exp,
-    return_results=True,
+    return_clustering_results=True,
 )
 
-group_scores_verbose, es_by_group, rejected_by_group, pvals_by_group = group_anisotropy(
-    data,
-    var_exp,
-    groupby,
-    verbose=True,
-)
+# group-level anisotropy from a 1-D group label array
+groupby = np.random.choice(["A", "B", "C"], size=data.shape[0])
+group_scores = group_anisotropy(data, groupby)
+
+# --- AnnData input --------------------------------
+# Suppose `adata` already has PCA in `adata.obsm['X_pca']` (optionally
+# batch-corrected, e.g. with Harmony) and you have run `sc.pp.neighbors`
+# so a neighbors graph is available for Leiden clustering.
+# multiscale_anisotropy will use `adata.obsm['X_pca']` and write Leiden
+# labels into `adata.obs` (keys starting with `scantropy_leiden_res_`).
+
+# compute sample-level anisotropy
+sample_scores = multiscale_anisotropy(adata)
+
+# compute group-level anisotropy using an `.obs` column name
+group_scores = group_anisotropy(adata, 'cell_type')
 ```
+
+As the documentation is still a work in progress, please refer to the `docs/` directory
+and the example notebooks in `jupyter_ntbs/` for usage examples and further guidance.
+````
+help(multiscale_anistropy)
+help(group_anistropy)
 ## Copyright
 
 - Copyright © 2026 Luca Leomazzi.
