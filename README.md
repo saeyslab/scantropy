@@ -58,7 +58,7 @@ group_scores = group_anisotropy(adata, 'cell_type')
 ```
 
 As the documentation is still a work in progress, please refer to the `docs/` directory
-and the example notebooks in `example_ntbs/` for usage examples and further guidance.
+and the example notebooks in `example_notebooks/` for usage examples and further guidance.
 
 ```python
 help(multiscale_anistropy)
