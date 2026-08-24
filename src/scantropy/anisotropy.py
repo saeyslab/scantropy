@@ -176,11 +176,11 @@ def group_anisotropy(data: np.ndarray | ad.AnnData,
 
         group_scores[group] = compute_anisotropy_score(var_weight, Es, rejected)
 
-    #minmax group score
+    # minmax group score
     group_scores_array = np.array(list(group_scores.values()))
-    group_scores_array = (group_scores_array - group_scores_array.min()) / (group_scores_array.max() - group_scores_array.min())
+    span = group_scores_array.max() - group_scores_array.min()
+    group_scores_array = np.zeros_like(group_scores_array) if span == 0 else (group_scores_array - group_scores_array.min()) / span
     group_scores = dict(zip(group_scores.keys(), group_scores_array))
-
     if plot:
         from .plotting import anisotropy_heatmap
         anisotropy_heatmap(Es_results, rejected_results, prefix='dim', figsize=figsize)
