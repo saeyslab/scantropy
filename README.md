@@ -5,10 +5,9 @@
 | Package | [![Latest PyPI Version](https://img.shields.io/pypi/v/scantropy.svg)](https://pypi.org/project/scantropy/) [![Supported Python Versions](https://img.shields.io/pypi/pyversions/scantropy.svg)](https://pypi.org/project/scantropy/)  |
 | Meta   | [![Code of Conduct](https://img.shields.io/badge/Contributor%20Covenant-v2.0%20adopted-ff69b4.svg)](CODE_OF_CONDUCT.md) |
 
-*TODO: the above badges that indicate python version and package version will only work if your package is on PyPI.
-If you don't plan to publish to PyPI, you can remove them.*
+*TODO: the above badges that indicate python version and package version will only work when package will be on PyPI.*
 
-scantropy is a python package to detect anisotropy in tabular data.
+**Scantropy** is a python package to detect anisotropy in tabular data.
 
 It provides two core workflows:
 
