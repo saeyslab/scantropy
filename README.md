@@ -8,7 +8,7 @@
 *TODO: the above badges that indicate python version and package version will only work if your package is on PyPI.
 If you don't plan to publish to PyPI, you can remove them.*
 
-scantropy is a python package for detect anisotropy in tabular data.
+scantropy is a python package to detect anisotropy in tabular data.
 
 It provides two core workflows:
 
