@@ -23,8 +23,12 @@ pip install scantropy
 ```
 
 Alternatively, you can install from github
-```python
+```bash
 python -m pip install git+https://github.com/LuLeom/scantropy.git@main
+```
+or
+```bash
+uv pip install git+https://github.com/LuLeom/scantropy.git@main
 ```
 
 ## Example
