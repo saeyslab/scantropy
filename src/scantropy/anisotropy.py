@@ -104,7 +104,7 @@ def multiscale_anisotropy(data: np.ndarray| ad.AnnData,
     df_res_scores['anisotropy_score_tot'] = df_res_scores.mean(axis=1)
     scores = df_res_scores['anisotropy_score_tot'].to_numpy()
 
-    if return_clustering_results & isinstance(data, np.ndarray):
+    if return_clustering_results and isinstance(data, np.ndarray):
         df_clusters = pd.DataFrame(cluster_labels)
         return scores, df_res_scores, df_clusters
     else:
