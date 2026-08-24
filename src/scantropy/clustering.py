@@ -23,7 +23,7 @@ def build_leiden_cluster_labels(data: np.ndarray,
     resolution_min : float, optional
         Minimum resolution parameter to consider (inclusive). Default is 1.0.
     resolution_max : float, optional
-        Maximum resolution parameter to consider (inclusive). Default is 20.0.
+        Maximum resolution parameter to consider (inclusive). Default is 5.0.
     resolution_levels : int, optional
         Number of resolution levels to generate between ``resolution_min``
         and ``resolution_max`` using a geometric progression. Default is 5.
