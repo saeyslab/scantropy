@@ -48,7 +48,7 @@ def multiscale_anisotropy(data: np.ndarray| ad.AnnData,
     key_added : str, optional
         Key in .obs where the leiden cluster labels will be stored. Default is 'scantropy_leiden_res'.
     return_clustering_results : bool, optional
-        If True, return the detailed DataFrames with anistropy scores for each granularity level and cluster labels, respectively. Default is False.
+        If True, return the detailed DataFrames with anistropy scores for each resolution level and cluster labels, respectively. Default is False.
         Only applicable when ``data`` is a numpy array. When ``data`` is an AnnData object, the cluster labels are stored in .obs[key_added].
     
     Returns
