@@ -1,4 +1,7 @@
 """
+Functions for computing anisotropy scores for each observation in a dataset,
+either across multiple cluster resolution levels or for pre-defined groups of
+observations based on a categorical variable.
 """
 
 from .core import test_anisotropy

@@ -1,5 +1,5 @@
 """
-Perform clustering on the data and return cluster labels for different granularities.
+Perform clustering on the data and return cluster labels for different resolutions.
 
 Used for multi-scale analysis of anisotropy in the data.
 """
@@ -121,7 +121,11 @@ def build_leiden_cluster_labels_ad(adata: ad.AnnData,
         sc.tl.leiden(adata,
                      resolution=resolution,
                      key_added=f"{key_added}_{resolution}".replace(".", "p"),
-                     neighbors_key=neighbors_key
+                     neighbors_key=neighbors_key,
+                     flavor = 'igraph',
+                     directed = False,
+                     n_iterations = -1,
+                     random_state=0
                      )
         
         cluster_labels[f"res{resolution}".replace(".", "p")] = adata.obs[f"{key_added}_{resolution}".replace(".", "p")].values.astype(int)
