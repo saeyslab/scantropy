@@ -83,8 +83,8 @@ def build_leiden_cluster_labels(data: np.ndarray,
     return cluster_labels
 
 def build_leiden_cluster_labels_ad(adata: ad.AnnData,
-                                   resolution_min: int = 1,
-                                   resolution_max: int = 5,
+                                   resolution_min: float = 1,
+                                   resolution_max: float = 5,
                                    resolution_levels: int = 5,
                                    neighbors_key: str | None = None,
                                    key_added: str = "scantropy_leiden_res",
