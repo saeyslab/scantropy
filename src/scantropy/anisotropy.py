@@ -140,7 +140,7 @@ def group_anisotropy(data: np.ndarray | ad.AnnData,
                      pca_key: str = "X_pca",
                      plot: bool = True,
                      figsize: tuple[int, int] = (10, 6),
-                     ) -> None | dict[str, np.ndarray]:
+                     ) -> None | dict:
     """Compute anisotropy scores for pre-defined groups of observations based on a categorical variable.
 
     Parameters
