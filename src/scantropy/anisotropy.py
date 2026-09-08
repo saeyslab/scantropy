@@ -145,8 +145,8 @@ def group_anisotropy(data: np.ndarray | ad.AnnData,
 
     Parameters
     ----------
-    data : np.ndarray
-        Array of shape (n_obs, n_features).
+    data : np.ndarray or ad.AnnData
+        Array of shape (n_obs, n_features) or an AnnData object. The AnnData object should contain a PCA representation of the data in .obsm[pca_key].
     groupby : np.ndarray or str
         1-D array of categorical group labels (length n_obs) if ``data`` is a numpy array. 
         If ``data`` is an AnnData object, this should be the key to the column in ``.obs`` containing the group labels.
@@ -156,8 +156,6 @@ def group_anisotropy(data: np.ndarray | ad.AnnData,
         Key in .obsm where the PCA representation of the data is stored. Default is 'X_pca'.  Used only when ``data`` is an AnnData object.
     plot : bool, optional
         If True, plot a group x dimension heatmap of the anisotropy test results. Default is True.
-    return_results : bool, optional
-        If True, return the detailed results for each group. Default is False.
     figsize : tuple[int, int], optional
         Size of the heatmap figure. Default is (10, 6). Only useful when ``plot`` is True.
     Returns
@@ -170,7 +168,7 @@ def group_anisotropy(data: np.ndarray | ad.AnnData,
         - 'group_scores': dictionary mapping each group to its anisotropy score.
         - 'scores': numpy array of anisotropy scores for each observation, in the same order as the input data.
 
-        If ``data`` is an AnnData object, the results are stored in ``.uns['scantropy']['group_anistropy']`` and the function returns None.
+        If ``data`` is an AnnData object, the results are stored in ``.uns['scantropy']['group_anisotropy']`` and the function returns None.
         If ``data`` is a numpy array, the function returns the dictionary of results.
         """
 
