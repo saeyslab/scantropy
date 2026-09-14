@@ -18,7 +18,7 @@ def compute_anisotropy_score(var_weight: np.ndarray,
 
 
 def multiscale_anisotropy(data: np.ndarray| ad.AnnData,
-                          alpha: float = 0.5,
+                          alpha: float = 0.01,
                           resolution_min: float = 1,
                           resolution_max: float = 5,
                           resolution_levels: int = 5,
@@ -136,7 +136,7 @@ def multiscale_anisotropy(data: np.ndarray| ad.AnnData,
 
 def group_anisotropy(data: np.ndarray | ad.AnnData,
                      groupby: np.ndarray | str,
-                     alpha: float = 0.5,
+                     alpha: float = 0.01,
                      pca_key: str = "X_pca",
                      plot: bool = True,
                      figsize: tuple[int, int] = (10, 6),
@@ -151,7 +151,7 @@ def group_anisotropy(data: np.ndarray | ad.AnnData,
         1-D array of categorical group labels (length n_obs) if ``data`` is a numpy array. 
         If ``data`` is an AnnData object, this should be the key to the column in ``.obs`` containing the group labels.
     alpha : float, optional
-        Significance level for the anisotropy test (default is 0.5).
+        Significance level for the anisotropy test (default is 0.01).
     pca_key : str, optional
         Key in .obsm where the PCA representation of the data is stored. Default is 'X_pca'.  Used only when ``data`` is an AnnData object.
     plot : bool, optional

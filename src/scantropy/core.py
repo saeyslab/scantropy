@@ -18,7 +18,7 @@ from statsmodels.stats.multitest import multipletests
 
 
 def test_anisotropy(data: np.ndarray,
-                    alpha: float = 0.5) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+                    alpha: float = 0.01) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
         Test for anisotropy in the given data.
 
@@ -27,7 +27,7 @@ def test_anisotropy(data: np.ndarray,
         data : numpy.ndarray
             The input data to test.
         alpha : float, optional
-            The significance level for the test (default is 0.5).
+            The significance level for the test (default is 0.01).
 
         Returns
         -------
