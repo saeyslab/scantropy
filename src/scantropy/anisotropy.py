@@ -49,7 +49,7 @@ def multiscale_anisotropy(data: np.ndarray| ad.AnnData,
         Use neighbors connectivities as adjacency. If not specified, leiden looks at .obsp['connectivities'] for connectivities (default storage place for pp.neighbors). 
         If specified, leiden looks at .obsp[.uns[neighbors_key]['connectivities_key']] for connectivities.
     key_added : str, optional
-        Key in .obs where the leiden cluster labels will be stored. Default is 'scantropy_leiden_res'. Only applicable when ``data`` is an AnnData object.
+        Key in .obs where the leiden cluster labels will be stored. Default is 'scantropy_leiden_{res}', where {res} is the resolution parameter. Only applicable when ``data`` is an AnnData object.
     return_details : bool, optional
         If True and ``data`` is a numpy array, return the scores together with
         the per-resolution scores and cluster labels. If True and ``data`` is
@@ -140,6 +140,7 @@ def group_anisotropy(data: np.ndarray | ad.AnnData,
                      pca_key: str = "X_pca",
                      plot: bool = True,
                      figsize: tuple[int, int] = (10, 6),
+                     prefix: str = 'dim'
                      ) -> None | dict:
     """Compute anisotropy scores for pre-defined groups of observations based on a categorical variable.
 
@@ -158,6 +159,8 @@ def group_anisotropy(data: np.ndarray | ad.AnnData,
         If True, plot a group x dimension heatmap of the anisotropy test results. Default is True.
     figsize : tuple[int, int], optional
         Size of the heatmap figure. Default is (10, 6). Only useful when ``plot`` is True.
+    prefix : str, optional
+        Prefix for the dimension labels in the heatmap. Default is 'dim'.
     Returns
     -------
     None or dict
@@ -218,7 +221,7 @@ def group_anisotropy(data: np.ndarray | ad.AnnData,
     group_scores = dict(zip(group_scores.keys(), group_scores_array))
     if plot:
         from .plotting import anisotropy_heatmap
-        anisotropy_heatmap(Es_results, rejected_results, prefix='dim', figsize=figsize)
+        anisotropy_heatmap(Es_results, rejected_results, prefix=prefix, figsize=figsize)
 
 # define a variable scores that hold the score for each observation by mapping group scores to the original group labels
     scores = np.array([group_scores[group] for group in groupby])
