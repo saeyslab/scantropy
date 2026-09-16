@@ -19,7 +19,7 @@ def anisotropy_heatmap(Es_dict: dict[str, np.ndarray],
 
     ndim = Es_dict[next(iter(Es_dict))].shape[0]  # Get the number of dimensions from the first entry
     idx = [f"{prefix}{i+1}" for i in range(ndim)]
-    labelsize = min(10, 600 / ndim)  # shrink labels so every dimension still gets a tick
+    labelsize = min(8, 500 / ndim)  # shrink labels so every dimension still gets a tick
 
     # Plot the heatmap with Es values
     heatmap_df = pd.DataFrame(Es_dict, index=idx)
