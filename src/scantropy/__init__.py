@@ -27,6 +27,6 @@ Add a docstring here for the init module.
 This might include a very brief description of the package,
 its purpose, and any important notes.
 """
-from .workflow import run_scantropy, plot_genes
+from .workflows import run_scantropy, plot_genes
 
 __all__ = ["run_scantropy", "plot_genes"]
