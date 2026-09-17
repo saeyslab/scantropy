@@ -17,7 +17,7 @@ def run_scantropy(adata: anndata.AnnData,
                   alpha: float = 0.01,
                   pca_key: str = "X_pca",
                   resolution_min: float = 1,
-                  resolution_max: float = 5,
+                  resolution_max: float = 3,
                   resolution_levels: int = 5,
                   neighbors_key: str | None = None,
                   key_added: str = "scantropy_leiden_res",
@@ -44,7 +44,7 @@ def run_scantropy(adata: anndata.AnnData,
         If True, compute Pearson correlations between the reduced dimensions and the
         original features within each group. Default is True.
     alpha : float, optional
-        Significance level for the anisotropy test (default is 0.1).
+        Significance level for the anisotropy test (default is 0.01).
     pca_key : str, optional
         Key in ``.obsm`` where the PCA representation is stored. Default is 'X_pca'.
         Must match the representation the neighbors graph was built on.
