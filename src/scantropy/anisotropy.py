@@ -13,14 +13,14 @@ import anndata as ad
 def compute_anisotropy_score(var_weight: np.ndarray,
                              Es: np.ndarray,
                              rejected: np.ndarray) -> float:
-    
+    var_weight = var_weight / var_weight.max()  # Normalize variance weights to [0, 1]
     return float(np.sum(var_weight[rejected] * np.maximum(1 - Es[rejected], 0)))
 
 
 def multiscale_anisotropy(data: np.ndarray| ad.AnnData,
                           alpha: float = 0.01,
                           resolution_min: float = 1,
-                          resolution_max: float = 5,
+                          resolution_max: float = 3,
                           resolution_levels: int = 5,
                           pca_key: str = "X_pca",
                           neighbors_key: str | None = None,
@@ -36,11 +36,11 @@ def multiscale_anisotropy(data: np.ndarray| ad.AnnData,
         Array of shape (n_obs, n_features) representing a PCA or an AnnData object. The AnnData object should contain a PCA representation of the data in .obsm[pca_key]
         and a precomputed neighbors graph in .obsp['connectivities'] or .obsp[.uns[neighbors_key]['connectivities_key']] if ``neighbors_key`` is specified.
     alpha : float, optional
-        Significance level for the anisotropy test (default is 0.5).
+        Significance level for the anisotropy test (default is 0.01).
     resolution_min : float, optional
         Minimum resolution parameter to consider for leiden clustering. Default is 1.
     resolution_max : float, optional
-        Maximum resolution parameter to consider for leiden clustering. Default is 5.
+        Maximum resolution parameter to consider for leiden clustering. Default is 3.
     resolution_levels : int, optional
         Number of resolution levels to generate between ``resolution_min`` and ``resolution_max`` using a geometric progression. Default is 5.
     pca_key : str, optional
@@ -67,7 +67,25 @@ def multiscale_anisotropy(data: np.ndarray| ad.AnnData,
 
     Notes
     -----
-    Per-hierarchy scores are min-max scaled independently before averaging.
+    A cluster is a cloud of points in PCA space. A round cloud means
+    its cells vary in no particular direction. A stretched, cigar-shaped cloud
+    means one axis of variation dominates, which is what a continuum or a
+    differentiation trajectory looks like. ``anisotropy_score`` is a 
+    per-cell measure of how stretched its cluster is, averaged over several 
+    clustering resolutions so the answer does not hinge on one choice of granularity.
+
+    As an example: In a round cloud each of the ``m`` dimensions of ``pca_key``
+    carries an equal share ``1/m`` of the variance. ``test_anisotropy`` returns
+    ``Es[k]``, equal to 1 when dimension ``k`` carries exactly that share and
+    dropping below 1 as it exceeds it. The ``rejected`` vector flags the dimensions that
+    exceed it beyond chance (FDR at ``alpha``). The cluster score sums
+    ``1 - Es[k]`` over the flagged dimensions (rejected == True), each weighted by that dimension's
+    variance across the whole dataset, divided by the largest such variance to
+    bound it in [0, 1]. Every cell takes its cluster's score at each resolution;
+    their mean is ``anisotropy_score_tot``.
+
+    Important to note that scaling and using a different number of HVGs will change the PCA representation
+    and therefore the anisotropy scores. 
     """
 
     adata: ad.AnnData | None = None
@@ -108,9 +126,6 @@ def multiscale_anisotropy(data: np.ndarray| ad.AnnData,
             Es, rejected, _ = test_anisotropy(x, alpha=alpha)
             cell_scores[mask] = compute_anisotropy_score(var_weight, Es, rejected)
 
-        #MinMax scale for cell scores for each resolution
-        span = cell_scores.max() - cell_scores.min() #avoids division by zero in case all the scores are the same
-        cell_scores = np.zeros_like(cell_scores) if span == 0 else (cell_scores - cell_scores.min()) / span
         df_res_scores[resolution] = cell_scores
     
     df_res_scores['anisotropy_score_tot'] = df_res_scores.mean(axis=1)
@@ -214,16 +229,11 @@ def group_anisotropy(data: np.ndarray | ad.AnnData,
 
         group_scores[group] = compute_anisotropy_score(var_weight, Es, rejected)
 
-    # minmax group score
-    group_scores_array = np.array(list(group_scores.values()))
-    span = group_scores_array.max() - group_scores_array.min()
-    group_scores_array = np.zeros_like(group_scores_array) if span == 0 else (group_scores_array - group_scores_array.min()) / span
-    group_scores = dict(zip(group_scores.keys(), group_scores_array))
     if plot:
         from .plotting import anisotropy_heatmap
         anisotropy_heatmap(Es_results, rejected_results, prefix=prefix, figsize=figsize)
 
-# define a variable scores that hold the score for each observation by mapping group scores to the original group labels
+    # define a variable scores that hold the score for each observation by mapping group scores to the original group labels
     scores = np.array([group_scores[group] for group in groupby])
 
     dict_results = {
