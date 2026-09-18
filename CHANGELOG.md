@@ -12,6 +12,7 @@ Please describe changes for every Pull Request
 * Created example notebook (PR #8)
 * Improved handling of anndata objects (PR #9)
 * Default leiden resolution to 3 instead of 5 (PR #12)
+* Added .gittatributes file (PR #13)
   
 ## New Features
 * Implemented leiden clustering as default (PR #8)
