@@ -2,4 +2,3 @@
 # Keeps the language bar on the repo page reflecting the actual package.
 *.ipynb linguist-documentation=true
 example_notebooks/** linguist-documentation=true
-jupyter_ntbs/** linguist-documentation=true
