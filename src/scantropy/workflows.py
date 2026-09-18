@@ -1,0 +1,185 @@
+"""
+User facing module for the workflow of the scantropy package.
+"""
+
+import warnings
+
+import anndata
+
+from .anisotropy import group_anisotropy, multiscale_anisotropy
+from .correlations import pearson_corr_coeff
+from .plotting import plot_gene_by_dim
+
+
+def run_scantropy(adata: anndata.AnnData,
+                  groupby: str | None = None,
+                  feat_associations: bool = True,
+                  alpha: float = 0.01,
+                  pca_key: str = "X_pca",
+                  resolution_min: float = 1,
+                  resolution_max: float = 3,
+                  resolution_levels: int = 5,
+                  neighbors_key: str | None = None,
+                  key_added: str = "scantropy_leiden_res",
+                  return_details: bool = False,
+                  plot: bool = True,
+                  figsize: tuple[int, int] = (10, 6),
+                  prefix: str = 'dim',
+                  data_full: None | str = None,
+                  min_nonzero_obs: int = 10,
+                  min_nonzero_frac: float = 0.05,
+                  min_std: float = 0.01,
+                  ) -> None:
+    """Run the full scantropy workflow on an AnnData object.
+
+    Parameters
+    ----------
+    adata : anndata.AnnData
+        AnnData object containing a PCA representation in ``.obsm[pca_key]`` and a
+        precomputed neighbors graph in ``.obsp['connectivities']``.
+    groupby : str, optional
+        Key of the column in ``.obs`` holding categorical group labels. If not given,
+        only the multi-resolution analysis is run.
+    feat_associations : bool, optional
+        If True, compute Pearson correlations between the reduced dimensions and the
+        original features within each group. Default is True.
+    alpha : float, optional
+        Significance level for the anisotropy test (default is 0.01).
+    pca_key : str, optional
+        Key in ``.obsm`` where the PCA representation is stored. Default is 'X_pca'.
+        Must match the representation the neighbors graph was built on.
+    resolution_min : float, optional
+        Minimum resolution parameter for leiden clustering. Default is 1.
+    resolution_max : float, optional
+        Maximum resolution parameter for leiden clustering. Default is 3.
+    resolution_levels : int, optional
+        Number of resolution levels between ``resolution_min`` and ``resolution_max``.
+        Default is 5.
+    neighbors_key : str, optional
+        Use neighbors connectivities as adjacency. If not specified, leiden looks at .obsp['connectivities'] for connectivities (default storage place for pp.neighbors). 
+        If specified, leiden looks at .obsp[.uns[neighbors_key]['connectivities_key']] for connectivities.
+    key_added : str, optional
+        Key in ``.obs`` where the leiden cluster labels are stored. Default is
+        'scantropy_leiden_res{res}', where {res} is the resolution parameter.
+    return_details : bool, optional
+        If True, store the per-resolution scores in
+        ``.uns['scantropy']['test_result_by_group']``. Default is False.
+    plot : bool, optional
+        If True, plot the group x dimension heatmap of the anisotropy test results.
+        Default is True. Only used when ``groupby`` is given.
+    figsize : tuple[int, int], optional
+        Size of the heatmap figure. Default is (10, 6). Only used when ``plot`` is True.
+    data_full : str, optional
+        Key in ``.layers`` where the full data is stored. If not specified, ``adata.X`` is used. Only used when ``feat_associations`` is True.
+        Expected to hold log-normalised values, matching the representation the PCA was computed
+        from before any per-feature scaling. Scaled data leaves the correlations unchanged but
+        makes ``min_nonzero_obs``, ``min_nonzero_frac`` and ``min_std`` inert.
+    min_nonzero_obs : int, optional
+        Minimum number of observations of a group in which a feature has to be non-zero for its
+        correlations to be kept. Default is 10. Only used when ``feat_associations`` is True.
+    min_nonzero_frac : float, optional
+        Minimum fraction of the observations of a group in which a feature has to be non-zero for
+        its correlations to be kept. Default is 0.05. Combined with ``min_nonzero_obs`` so that a
+        feature has to clear both floors. Only used when ``feat_associations`` is True.
+    min_std : float, optional
+        Minimum within-group standard deviation, in the units of the full data, that a feature has
+        to reach for its correlations to be kept. Default is 0.01. Only used when
+        ``feat_associations`` is True.
+
+    Returns
+    -------
+    None
+        Results are stored in ``adata``: per-observation scores in
+        ``.obs['anisotropy_score']``, group results in
+        ``.uns['scantropy']['group_anisotropy']`` and, when ``feat_associations`` is
+        True, the correlations in ``.uns['scantropy']['correlations']``.
+    """
+
+    multiscale_anisotropy(adata,
+                          alpha=alpha,
+                          resolution_min=resolution_min,
+                          resolution_max=resolution_max,
+                          resolution_levels=resolution_levels,
+                          pca_key=pca_key,
+                          neighbors_key=neighbors_key,
+                          key_added=key_added,
+                          return_details=return_details)
+
+    if groupby is None:
+        warnings.warn("groups not specified, running only multi resolution analysis")
+        return None
+
+    group_anisotropy(adata,
+                     groupby=groupby,
+                     alpha=alpha,
+                     pca_key=pca_key,
+                     plot=plot,
+                     figsize=figsize,
+                     prefix=prefix)
+
+    if feat_associations:
+        if data_full is None:
+            warnings.warn("Using adata.X to compute correlations. A log-normalised & unscaled matrix is expected, matching the representation the PCA was computed from: scaled data leaves the correlations unchanged but makes the sparsity and variance QC inert." \
+            "Set the `data_full` parameter to a `.layers` key to pick a different representation or ensure that `adata.X` is a log-normalised & unscaled matrix.")
+        adata.uns['scantropy']['correlations'] = pearson_corr_coeff(
+            data_reduced=adata.obsm[pca_key],
+            data_full=adata.layers[data_full] if data_full is not None else adata.X,
+            groupby=adata.obs[groupby].to_numpy(),
+            feature_names=adata.var_names.to_numpy(),
+            min_nonzero_obs=min_nonzero_obs,
+            min_nonzero_frac=min_nonzero_frac,
+            min_std=min_std,
+        )
+
+    return None
+
+def plot_genes(adata: anndata.AnnData,
+               n: int = 20,
+               group: str = 'all',
+               prefix: str = 'dim',
+               ncols: int = 3,
+               figsize: tuple[float, float] | None = None,
+               show: bool = True) -> dict | None:
+    """Plot the most strongly correlated features for each anisotropic dimension of each group.
+    
+    Requires that ``run_scantropy`` has been run with ``feat_associations=True``, which stores feature correlations in ``adata.uns['scantropy']['correlations']``
+
+    Parameters
+    ----------
+    adata : anndata.AnnData
+        AnnData object having a valid ``.uns['scantropy']['correlations']`` entry, which is created by ``run_scantropy`` with ``feat_associations=True``.
+    n : int, default 20
+        Number of most strongly correlated features to plot per dimension.
+    group : str, default 'all'
+        Group to plot. 'all' plots one figure per group.
+    prefix : str, default 'dim'
+        Name used for the reduced dimensions in the subplot titles, numbered from 1 as in
+        `anisotropy_heatmap`.
+    ncols : int, default 3
+        Number of subplot columns; dimensions fill the grid row by row.
+    figsize : tuple[float, float], optional
+        Size in inches of a single subplot, its title and labels excluded, not of the whole
+        figure: the figure is this scaled by the grid shape, plus the margins. Sizing the
+        figure itself would divide the space by the grid and so shrink the subplots of a group
+        with many dimensions. Defaults to 3.0 x max(2.0, 0.15 * n).
+    show : bool, default True
+        Whether to draw the figures. Set to False to get them back instead of drawing them.
+
+    Returns
+    -------
+    dict[str, Figure] | None
+        None when `show` is True, otherwise the figure of each plotted group.
+    """
+
+    if 'scantropy' not in adata.uns or 'correlations' not in adata.uns['scantropy']:
+        raise ValueError("adata.uns['scantropy']['correlations'] not found. Run `run_scantropy` with `feat_associations=True` first.")
+
+    res = plot_gene_by_dim(corr_result=adata.uns['scantropy']['correlations'],
+                     rejected_dict=adata.uns['scantropy']['group_anisotropy']['rejected_results'],
+                     n=n,
+                     group=group,
+                     prefix=prefix,
+                     ncols=ncols,
+                     figsize=figsize,
+                     show=show)
+    return res

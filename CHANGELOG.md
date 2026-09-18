@@ -5,13 +5,16 @@ Please describe changes for every Pull Request
 ## Major Changes
 * Scantropy implemented as a package (PR #6)
 * Added AnnData support (PR #8)
-* 
+* `worfklows` module allow to run end-to-end scantropy pipeline on AnnData objects with few user-facing commands (PR #12)
+
 ## Minor Changes
 * Created .github folder and pull request template (PR #7)
 * Created example notebook (PR #8)
 * Improved handling of anndata objects (PR #9)
+* Default leiden resolution to 3 instead of 5 (PR #12)
   
 ## New Features
 * Implemented leiden clustering as default (PR #8)
+* Implemented correlations + plotting of correlated features (PR#12)
 
 ## Bug fixes

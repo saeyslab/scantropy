@@ -3,6 +3,8 @@ Functions that help with plotting the anisotropy score and related visualization
 """
 
 import matplotlib.pyplot as plt
+from matplotlib.figure import Figure
+from matplotlib.patches import Rectangle
 import seaborn as sns
 import pandas as pd
 import numpy as np
@@ -17,21 +19,152 @@ def anisotropy_heatmap(Es_dict: dict[str, np.ndarray],
 
     ndim = Es_dict[next(iter(Es_dict))].shape[0]  # Get the number of dimensions from the first entry
     idx = [f"{prefix}{i+1}" for i in range(ndim)]
+    labelsize = min(8, 500 / ndim)  # shrink labels so every dimension still gets a tick
 
     # Plot the heatmap with Es values
     heatmap_df = pd.DataFrame(Es_dict, index=idx)
     plt.figure(figsize=figsize)
-    sns.heatmap(heatmap_df.T, cmap="Reds_r", cbar=True, linewidths=.5)
-    plt.title("Anisotropy scores across cell types")
+    sns.heatmap(heatmap_df.T, cmap="Reds_r", cbar=True, linewidths=.5, xticklabels=1)
+    plt.title("Anisotropy scores across groups")
+    plt.xticks(rotation=90, fontsize=labelsize)
     plt.tight_layout()
     plt.show()
 
-    # Plot the heatmap with rejected dimensions
+    # Plot the heatmap with rejected dimensions (cbar kept as a legend, so both plots match in size)
     rejected_df = pd.DataFrame(rejected_dict, index=idx)
     plt.figure(figsize=figsize)
-    sns.heatmap(rejected_df.T, cmap="vlag", cbar=False, linewidths=.5)
-    plt.title("Rejected dimensions across cell types")
+    ax = sns.heatmap(rejected_df.T, cmap=sns.color_palette(["tab:blue", "tab:red"], as_cmap=True), vmin=0, vmax=1,cbar=True, linewidths=.5, xticklabels=1)
+    ax.collections[0].colorbar.set_ticks([0.25, 0.75], labels=["kept", "rejected"])
+    plt.title("H0 (isotropy) across groups")
+    plt.xticks(rotation=90, fontsize=labelsize)
     plt.tight_layout()
     plt.show()
 
     return None
+
+def plot_gene_by_dim(corr_result: tuple[dict[str, np.ndarray], np.ndarray],
+                     rejected_dict: dict[str, np.ndarray],
+                     n: int = 20,
+                     group: str = 'all',
+                     prefix: str = 'dim',
+                     ncols: int = 3,
+                     figsize: tuple[float, float] | None = None,
+                     show: bool = True) -> dict[str, Figure] | None:
+    """Plot the most strongly correlated features of each anisotropic dimension.
+
+    One figure per group, titled with the group name, with that group's anisotropic dimensions
+    laid out on a grid of `ncols` columns as separate subplots. Each subplot is a lollipop
+    chart: the top n features on the y axis, their Pearson correlation with the dimension on
+    the x axis (-1 to 1).
+
+    Every figure uses the same grid cell, so a subplot comes out the same size in every group,
+    however many dimensions the group has and however long its feature names are. A group with
+    fewer dimensions than `ncols` leaves the last cells of its grid empty instead of getting a
+    narrower figure, because a notebook scales a figure to the width of the output area and a
+    narrower one would be displayed larger.
+
+    Parameters
+    ----------
+    corr_result : tuple[dict[str, np.ndarray], np.ndarray]
+        Output of `pearson_corr_coeff`: a (correlations, feature_names) pair, where
+        correlations maps group -> (n_full_features, n_reduced_features) array and
+        feature_names holds the names of the full features.
+    rejected_dict : dict[str, np.ndarray]
+        Output of `group_anisotropy`: group -> boolean array of shape (n_reduced_features,)
+        flagging anisotropic dimensions.
+    n : int, default 20
+        Number of most strongly correlated features to plot per dimension.
+    group : str, default 'all'
+        Group to plot. 'all' plots one figure per group.
+    prefix : str, default 'dim'
+        Name used for the reduced dimensions in the subplot titles, numbered from 1 as in
+        `anisotropy_heatmap`.
+    ncols : int, default 3
+        Number of subplot columns; dimensions fill the grid row by row.
+    figsize : tuple[float, float], optional
+        Size in inches of a single subplot, its title and labels excluded, not of the whole
+        figure: the figure is this scaled by the grid shape, plus the margins. Sizing the
+        figure itself would divide the space by the grid and so shrink the subplots of a group
+        with many dimensions. Defaults to 3.0 x max(2.0, 0.15 * n).
+    show : bool, default True
+        Whether to draw the figures. Set to False to get them back instead of drawing them.
+
+    Returns
+    -------
+    dict[str, Figure] | None
+        None when `show` is True, otherwise the figure of each plotted group.
+    """
+    from .correlations import top_corr_by_dim
+
+    if n < 1 or ncols < 1:
+        raise ValueError(f"n and ncols must be at least 1, got n={n!r} and ncols={ncols!r}.")
+
+    top_corr = top_corr_by_dim(corr_result, rejected_dict, n=n)
+    if group != 'all' and group not in top_corr:
+        raise ValueError(f"Unknown group {group!r}. Available groups: {sorted(top_corr)}")
+
+    # Inches kept free around a subplot for the feature names, the labels and the title, plus a
+    # header band for the group name. A 5pt character is about 0.045 in wide, and the longest
+    # feature name is taken over every group, so a subplot is the same size in each figure.
+    features = [feat for dims in top_corr.values()
+                for pairs in dims.values() for feat, _ in pairs]
+    left = 0.045 * max(map(len, features), default=0) + 0.1
+    right, top, bottom, header = 0.15, 0.25, 0.45, 0.35
+    sub_w, sub_h = figsize or (3.0, max(2.0, 0.15 * n))
+    cell_w, cell_h = left + sub_w + right, top + sub_h + bottom
+
+    figures = {}
+    for name, dims in top_corr.items():
+        if group not in ('all', name):
+            continue
+        if not dims:
+            print(f"{name}: no anisotropic dimensions, nothing to plot")
+            continue
+
+        nrows = -(-len(dims) // ncols)
+        fig_w, fig_h = ncols * cell_w, nrows * cell_h + header
+        fig, axes = plt.subplots(nrows, ncols, squeeze=False, dpi=200, layout='none',
+                                 figsize=(fig_w, fig_h))
+        fig.suptitle(name, y=1 - header / 2 / fig_h, va='center')
+
+        # Place the subplots by hand: a layout engine gives each one whatever its own labels
+        # leave over, so the same dimension would come out a different size between groups.
+        for i, ax in enumerate(axes.ravel()):
+            row, col = divmod(i, ncols)
+            ax.set_position([(col * cell_w + left) / fig_w,
+                             ((nrows - 1 - row) * cell_h + bottom) / fig_h,
+                             sub_w / fig_w, sub_h / fig_h])
+            ax.set_visible(i < len(dims))
+        # Every figure keeps all ncols columns, because a notebook scales a figure to the
+        # width of the output area; this invisible artist stops bbox_inches='tight' from
+        # cropping the empty ones away again.
+        fig.add_artist(Rectangle((0, 0), 1, 1, transform=fig.transFigure,
+                                 fill=False, ec='none'))
+
+        for ax, dim in zip(axes.ravel(), sorted(dims)):
+            # Sort ascending so the most negatively correlated feature sits at the bottom.
+            genes, vals = zip(*sorted(dims[dim], key=lambda item: item[1]))
+            y = np.arange(len(genes))
+            colors = np.where(np.asarray(vals) >= 0, "tab:blue", "tab:red")
+
+            ax.axvline(0, color="0.5", lw=0.8)
+            ax.hlines(y, 0, vals, colors=colors, lw=1)
+            ax.scatter(vals, y, c=colors, s=6, zorder=3)
+
+            ax.set(yticks=y, yticklabels=genes, ylim=(-1, len(genes)), xlim=(-1, 1),
+                   title=f"{prefix}{dim + 1}")
+            ax.tick_params(axis='y', length=0, pad=1, labelsize=5)
+            ax.tick_params(axis='x', labelsize=6)
+            ax.title.set_size(8)
+            ax.spines[['top', 'right']].set_visible(False)
+
+        for ax in axes.ravel()[:len(dims)][-ncols:]:  # bottom-most subplot of each column
+            ax.set_xlabel("Pearson r", fontsize=7)
+        figures[name] = fig
+
+    if show:
+        plt.show()
+        return None
+    for fig in figures.values():  # closed, so a notebook shows them once and not twice
+        plt.close(fig)
+    return figures

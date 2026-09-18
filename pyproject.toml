@@ -35,16 +35,16 @@ keywords = []
 # TODO: add dependencies
 dependencies = [
     "numpy>=1.26",
-    "scipy>=1.17.1",
-    "statsmodels>=0.14.6",
-    "pandas>=2.0,<3.0",
-    "scikit-learn>=1.5,<2",
+    "scipy>=1.11",
+    "statsmodels>=0.14",
+    "pandas>=2.0",
+    "scikit-learn>=1.5",
     "anndata>=0.9",
-    "python-igraph>=0.10",
+    "igraph>=0.10.8",
     "leidenalg>=0.9",
-    "matplotlib>=3.0",
-    "seaborn>=0.12",
-    "scanpy>=1.9",
+    "matplotlib>=3.6",  # layout= kwarg of plt.subplots
+    "seaborn>=0.13",
+    "scanpy>=1.10",  # sc.tl.leiden(flavor="igraph") in clustering.py
 ]
 
 [project.urls]

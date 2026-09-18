@@ -1,0 +1,234 @@
+"""Association between anisotropic dimensions and original features via Pearson correlation."""
+
+import typing
+import warnings
+import numpy as np
+import scipy as sp
+
+def pearson_corr_coeff(data_reduced: np.ndarray,
+                      data_full: np.ndarray | sp.sparse.spmatrix,
+                      groupby: np.ndarray,
+                      feature_names: np.ndarray,
+                      min_nonzero_obs: int = 10,
+                      min_nonzero_frac: float = 0.05,
+                      min_std: float = 0.01,
+                        ) -> tuple[dict[str, np.ndarray], np.ndarray]:
+    """Compute Pearson correlation coefficients between reduced and full data.
+    Supports both dense and sparse data formats. Features that are too sparse or too
+    invariant within a group have their correlations set to 0 rather than dropped.
+
+    Expects `data_full`to hold unscaled log-normalised values: the representation `data_reduced` was computed from, before any per-feature scaling.
+    Passing scaled data leaves the correlations themselves unchanged but makes the QC from `min_nonzero_obs`, `min_nonzero_frac` and `min_std` inert,
+    and passing raw counts makes the correlations track sequencing depth rather than the reduced dimensions.
+
+    Parameters
+    ----------
+    data_reduced : np.ndarray
+        Reduced data array of shape (n_obs, n_reduced_features).
+    data_full : np.ndarray | sp.sparse.spmatrix
+        Full data array of shape (n_obs, n_full_features) from which the reduced data was derived.
+        Can be dense or sparse. Expected to hold log-normalised values: the representation
+        `data_reduced` was computed from, before any per-feature scaling. Per-feature scaling
+        leaves the correlations themselves unchanged but makes the QC below inert, and raw counts
+        make the correlations track sequencing depth rather than the reduced dimensions.
+    groupby : np.ndarray
+        Array of shape (n_obs,) indicating the group each observation belongs to.
+    feature_names : np.ndarray
+        Names of the columns of `data_full`, of length n_full_features.
+    min_nonzero_obs : int, default 10
+        Minimum number of observations of a group in which a feature has to be non-zero for its
+        correlations to be kept. Combined with `min_nonzero_frac` as
+        max(min_nonzero_obs, ceil(min_nonzero_frac * n_obs_in_group)), so a feature has to clear
+        both floors. Set to 0 to rely on `min_nonzero_frac` alone.
+    min_nonzero_frac : float, default 0.05
+        Minimum fraction of the observations of a group in which a feature has to be non-zero for
+        its correlations to be kept. Set to 0 to rely on `min_nonzero_obs` alone.
+    min_std : float, default 0.01
+        Minimum within-group standard deviation, in the units of `data_full`, that a feature has
+        to reach for its correlations to be kept. This is a floor for degenerate and near-constant
+        features: on log-normalised data a feature has a small standard deviation because it is
+        non-zero in few observations, so `min_nonzero_obs` and `min_nonzero_frac` already reject
+        everything this rejects. Raise it above the default only for data on another scale. Set to
+        0 to keep every feature whose correlation is defined; undefined correlations are still set
+        to 0.
+
+    Returns
+    -------
+    tuple[dict[str, np.ndarray], np.ndarray]
+        A dictionary mapping each group to its (n_full_features, n_reduced_features) array
+        of correlation coefficients, together with the names of the features those rows
+        refer to.
+
+    Notes
+    -----
+    Features that fail QC keep their row and get a correlation of 0, they are not dropped, so row
+    i of every group's matrix keeps referring to `feature_names[i]`.
+
+    Undefined correlations are always set to 0, whatever the QC thresholds are: a feature that is
+    constant within a group, or a reduced dimension that is constant within a group, has no
+    correlation rather than a small one.
+
+    The correlations of a small group stay noisy however strict the thresholds are, so read the
+    most strongly correlated features of a small group with care."""
+
+    feature_names = np.asarray(feature_names)
+    groupby = np.asarray(groupby)
+    if len(feature_names) != data_full.shape[1]:
+        raise ValueError(f"feature_names has length {len(feature_names)}, "
+                         f"but data_full has {data_full.shape[1]} features")
+    if min_nonzero_obs < 0:
+        raise ValueError(f"min_nonzero_obs must be non-negative, got {min_nonzero_obs}.")
+    if not 0 <= min_nonzero_frac <= 1:
+        raise ValueError(f"min_nonzero_frac must lie between 0 and 1, got {min_nonzero_frac}.")
+    if min_std < 0:
+        raise ValueError(f"min_std must be non-negative, got {min_std}.")
+
+    # The sparsity thresholds count zeros and min_std is on the scale of the data, so centered or
+    # scaled input silently defeats both. Negative values are the tell-tale sign.
+    if sp.sparse.issparse(data_full):
+        data_min = np.min(data_full.data) if data_full.data.size else 0.0
+    else:
+        data_min = np.min(data_full)
+    if data_min < 0:
+        warnings.warn("data_full holds negative values, so it looks centered or scaled. The "
+                      "correlations are unaffected, but the zeros that min_nonzero_obs and "
+                      "min_nonzero_frac count are gone and min_std is no longer on the scale of "
+                      "the data, so the QC will filter almost nothing. Pass the log-normalised, unscaled "
+                      "matrix to avoid this warning.")
+
+    correlations = {}
+
+    for group_name in np.unique(groupby):
+        mask = (groupby == group_name)
+        n_obs_group = int(mask.sum())
+
+        if n_obs_group < 5:
+            warnings.warn(f"Group {str(group_name)!r} has {n_obs_group} observation(s); correlations are undefined/not reliable so they are set to 0.")
+            correlations[group_name] = np.zeros((data_full.shape[1], data_reduced.shape[1]), dtype=float)
+            continue
+
+        feat_by_obs = data_full.T[:, mask]           # (n_features, n_obs_in_group)
+        obs_by_dim = data_reduced[mask]               # (n_obs_in_group, n_reduced_features)
+
+        dim_centered = obs_by_dim - obs_by_dim.mean(0, keepdims=True)   # center reduced-dim (dense, small)
+        dim_std = dim_centered.std(0, ddof=1)                           # per-reduced-dim std, (n_reduced_features,)
+
+        feat_mean = np.asarray(feat_by_obs.mean(axis=1)).ravel()        # per-feature mean across obs (sparse-aware)
+        if sp.sparse.issparse(feat_by_obs):
+            feat_by_obs_sparse = typing.cast(sp.sparse.spmatrix, feat_by_obs)
+            feat_sq_mean = np.asarray(feat_by_obs_sparse.multiply(feat_by_obs_sparse).mean(axis=1)).ravel()
+        else:
+            feat_sq_mean = np.asarray((feat_by_obs ** 2).mean(axis=1)).ravel()
+        feat_var = feat_sq_mean - feat_mean**2                                      # per-feature variance (sparse-aware)
+        feat_std = np.sqrt(np.clip(feat_var * n_obs_group/(n_obs_group-1), 0, None))  # per-feature sd, ddof=1
+
+        feat_dim_cov = np.asarray(feat_by_obs @ dim_centered) / (n_obs_group - 1)   # covariance
+
+        # A feature or a reduced dimension that is constant within the group has no spread and an undefined correlation. Leave those entries at 0 
+        # instead of letting 0/0 produce NaN. Independent of the QC thresholds below, so it still holds when the user relaxes them.
+        denominator = feat_std[:, None] * dim_std[None, :]
+        feat_dim_corr = np.zeros(denominator.shape, dtype=float)
+        np.divide(feat_dim_cov, denominator, out=feat_dim_corr, where=denominator > 0)
+        feat_dim_corr[~np.isfinite(feat_dim_corr)] = 0.0
+
+        # Round values in the correlation matrix to 3 decimal places
+        feat_dim_corr = np.round(feat_dim_corr, 3)
+
+        # QC: zero correlations for low-variance and overly-sparse features
+        if sp.sparse.issparse(feat_by_obs):
+            n_nonzero = np.asarray((feat_by_obs != 0).sum(axis=1)).ravel()
+        else:
+            n_nonzero = np.count_nonzero(feat_by_obs, axis=1)
+        min_nonzero = max(min_nonzero_obs, int(np.ceil(min_nonzero_frac * n_obs_group)))
+        bad_features = (feat_std < min_std) | (n_nonzero < min_nonzero)
+
+        # Mask to 0, do not drop the rows and do not use NaN. Dropping would give each group a different number of rows (the mask is per group) and break the row i <-> feature_names[i]
+        # Also, NaN would rank first, not last, in top_corr_by_dim's np.argsort(np.abs(...))[::-1], and would propagate through top_wcorr_tot's running np.maximum,
+        feat_dim_corr[bad_features, :] = 0
+
+        if bad_features.all():
+            warnings.warn(f"QC masked all {bad_features.size} features in group "
+                          f"{str(group_name)!r}: none is non-zero in at least {min_nonzero} "
+                          f"of its {n_obs_group} observations with a standard deviation "
+                          f"of at least {min_std}")
+
+        correlations[group_name] = np.asarray(feat_dim_corr)
+
+
+
+    return correlations, feature_names
+
+
+def top_corr_by_dim(corr_result: tuple[dict[str, np.ndarray], np.ndarray],
+                rejected_dict: dict[str, np.ndarray],
+                n: int = 20,
+                ) -> dict[str, dict[int, list[tuple[str, float]]]]:
+    """For each group's anisotropic dimensions, list the most strongly correlated features.
+       Used in `plot_gene_by_dim` to plot the top n features per dimension.
+       
+    Parameters
+    ----------
+    corr_result : tuple[dict[str, np.ndarray], np.ndarray]
+        Output of `pearson_corr_coeff`: a (correlations, feature_names) pair, where
+        correlations maps group -> (n_full_features, n_reduced_features) array and
+        feature_names holds the names of the full features.
+    rejected_dict : dict[str, np.ndarray]
+        Output of `group_anisotropy`: group -> boolean array of shape (n_reduced_features,)
+        flagging anisotropic dimensions.
+    n : int, default 20
+        Number of most strongly correlated features (by absolute correlation) to keep
+        per dimension.
+
+    Returns
+    -------
+    dict[str, dict[int, list[tuple[str, float]]]]
+        For each group, a dict mapping anisotropic dimension index to a list of n
+        (feature_name, correlation) tuples, ordered by decreasing absolute correlation.
+    """
+    correlations, feature_names = corr_result
+    top_corr = {}
+
+    for group, corr in correlations.items():
+        top_corr[group] = {}
+
+        for dim in np.flatnonzero(rejected_dict[group]):
+            dim_corr = corr[:, dim]
+            top_idx = np.argsort(np.abs(dim_corr))[::-1][:n]
+            top_corr[group][int(dim)] = list(zip(feature_names[top_idx], dim_corr[top_idx]))
+
+    return top_corr
+
+
+# def top_wcorr_tot(corr_result: tuple[dict[str, np.ndarray], np.ndarray],
+#                 rejected_dict: dict[str, np.ndarray],
+#                 Es_dict: dict[str, np.ndarray],
+#                 n: int = 20,
+#                 ) -> dict[str, float]:
+#     """"
+#     Compute the most anistropic genes globally (across all groups and dimensions) in the following way:
+
+#     Initialise an array with shape (n_full_features,) to hold the maximum weighted correlation for each feature across all groups and dimensions.
+#     For each group:
+#     - Multiply the correlation matrix (n_full_features, n_reduced_features) with (1 - Es) (n_reduced_features,) to get a weighted correlation matrix (n_full_features, n_reduced_features)
+#     - Subset to only anisotropic dimensions (n_full_features, n_anisotropic_dimensions)
+#     - Take the maximum absolute correlation across anisotropic dimensions (n_full_features,) for each feature
+#     - Update the global maximum weighted correlation array with the maximum of the current group and the previous maximums.
+
+#     Finally, return the n features with the highest maximum weighted correlation across all groups and dimensions.
+#     The output is in the form of a dictionary containing tuples of (feature_name, max_weighted_correlation) for the top n features.
+#     """
+#     correlations, feature_names = corr_result
+#     max_wcorr = np.zeros(len(feature_names))
+
+#     for group, corr in correlations.items():
+#         anisotropic = np.flatnonzero(rejected_dict[group])
+#         if anisotropic.size == 0:
+#             continue
+
+#         wcorr = corr * (1 - np.asarray(Es_dict[group]))[None, :]    # weighted correlations
+#         group_max = np.abs(wcorr[:, anisotropic]).max(axis=1)
+#         max_wcorr = np.maximum(max_wcorr, group_max)
+
+#     top_idx = np.argsort(max_wcorr)[::-1][:n]
+
+#     return dict(zip(feature_names[top_idx], max_wcorr[top_idx]))

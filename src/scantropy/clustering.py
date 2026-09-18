@@ -1,7 +1,7 @@
 """
 Perform clustering on the data and return cluster labels for different resolutions.
 
-Used for multi-scale analysis of anisotropy in the data.
+Used for multi-resolution analysis of anisotropy in the data.
 """
 
 import numpy as np
@@ -9,12 +9,12 @@ import anndata as ad
 
 def build_leiden_cluster_labels(data: np.ndarray,
                                  resolution_min: float = 1,
-                                 resolution_max: float = 5,
+                                 resolution_max: float = 3,
                                  resolution_levels: int = 5,
                                  n_neighbors: int = 15,
                                  random_state: int = 0
                                  ) -> dict[str, np.ndarray]:
-    """Build multi-scale cluster labels using Leiden community detection.
+    """Build multi-resolution cluster labels using Leiden community detection.
 
     Parameters
     ----------
@@ -23,7 +23,7 @@ def build_leiden_cluster_labels(data: np.ndarray,
     resolution_min : float, optional
         Minimum resolution parameter to consider (inclusive). Default is 1.0.
     resolution_max : float, optional
-        Maximum resolution parameter to consider (inclusive). Default is 5.0.
+        Maximum resolution parameter to consider (inclusive). Default is 3.0.
     resolution_levels : int, optional
         Number of resolution levels to generate between ``resolution_min``
         and ``resolution_max`` using a geometric progression. Default is 5.
@@ -84,7 +84,7 @@ def build_leiden_cluster_labels(data: np.ndarray,
 
 def build_leiden_cluster_labels_ad(adata: ad.AnnData,
                                    resolution_min: float = 1,
-                                   resolution_max: float = 5,
+                                   resolution_max: float = 3,
                                    resolution_levels: int = 5,
                                    neighbors_key: str | None = None,
                                    key_added: str = "scantropy_leiden_res",
@@ -100,7 +100,7 @@ def build_leiden_cluster_labels_ad(adata: ad.AnnData,
     resolution_min : float, optional
         Minimum resolution parameter to consider for leiden clustering. Default is 1.
     resolution_max : float, optional
-        Maximum resolution parameter to consider for leiden clustering. Default is 5.
+        Maximum resolution parameter to consider for leiden clustering. Default is 3.
     resolution_levels : int, optional
         Number of resolution levels to generate between ``resolution_min`` and ``resolution_max`` using a geometric progression. Default is 5.
     neighbors_key : str, optional
