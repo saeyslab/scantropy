@@ -13,5 +13,6 @@
   - [ ] Bug fixes
 
 - [ ] Proposed changes are described in the CHANGELOG.md
+- [ ] This PR includes changes affecting notebooks in `docs` and I have updated them
 
 - [ ] CI Tests succeed and look good!
