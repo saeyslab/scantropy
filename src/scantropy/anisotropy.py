@@ -49,7 +49,7 @@ def multiscale_anisotropy(data: np.ndarray| ad.AnnData,
         Use neighbors connectivities as adjacency. If not specified, leiden looks at .obsp['connectivities'] for connectivities (default storage place for pp.neighbors). 
         If specified, leiden looks at .obsp[.uns[neighbors_key]['connectivities_key']] for connectivities.
     key_added : str, optional
-        Key in .obs where the leiden cluster labels will be stored. Default is 'scantropy_leiden_{res}', where {res} is the resolution parameter. Only applicable when ``data`` is an AnnData object.
+        Key in .obs where the leiden cluster labels will be stored. Default is 'scantropy_leiden_res{res}', where {res} is the resolution parameter. Only applicable when ``data`` is an AnnData object.
     return_details : bool, optional
         If True and ``data`` is a numpy array, return the scores together with
         the per-resolution scores and cluster labels. If True and ``data`` is

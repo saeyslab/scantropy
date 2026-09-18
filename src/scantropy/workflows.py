@@ -51,7 +51,7 @@ def run_scantropy(adata: anndata.AnnData,
     resolution_min : float, optional
         Minimum resolution parameter for leiden clustering. Default is 1.
     resolution_max : float, optional
-        Maximum resolution parameter for leiden clustering. Default is 5.
+        Maximum resolution parameter for leiden clustering. Default is 3.
     resolution_levels : int, optional
         Number of resolution levels between ``resolution_min`` and ``resolution_max``.
         Default is 5.
@@ -60,13 +60,13 @@ def run_scantropy(adata: anndata.AnnData,
         If specified, leiden looks at .obsp[.uns[neighbors_key]['connectivities_key']] for connectivities.
     key_added : str, optional
         Key in ``.obs`` where the leiden cluster labels are stored. Default is
-        'scantropy_leiden_{res}', where {res} is the resolution parameter.
+        'scantropy_leiden_res{res}', where {res} is the resolution parameter.
     return_details : bool, optional
         If True, store the per-resolution scores in
         ``.uns['scantropy']['test_result_by_group']``. Default is False.
     plot : bool, optional
         If True, plot the group x dimension heatmap of the anisotropy test results.
-        Default is True. Only used when ``group`` is given.
+        Default is True. Only used when ``groupby`` is given.
     figsize : tuple[int, int], optional
         Size of the heatmap figure. Default is (10, 6). Only used when ``plot`` is True.
     data_full : str, optional
@@ -140,7 +140,7 @@ def plot_genes(adata: anndata.AnnData,
                ncols: int = 3,
                figsize: tuple[float, float] | None = None,
                show: bool = True) -> dict | None:
-    """"Plot the most strongly correlated features for each anisotropic dimension of each group.
+    """Plot the most strongly correlated features for each anisotropic dimension of each group.
     
     Requires that ``run_scantropy`` has been run with ``feat_associations=True``, which stores feature correlations in ``adata.uns['scantropy']['correlations']``
 

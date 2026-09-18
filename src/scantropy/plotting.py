@@ -33,8 +33,7 @@ def anisotropy_heatmap(Es_dict: dict[str, np.ndarray],
     # Plot the heatmap with rejected dimensions (cbar kept as a legend, so both plots match in size)
     rejected_df = pd.DataFrame(rejected_dict, index=idx)
     plt.figure(figsize=figsize)
-    ax = sns.heatmap(rejected_df.T, cmap=["tab:blue", "tab:red"], vmin=0, vmax=1,
-                     cbar=True, linewidths=.5, xticklabels=1)
+    ax = sns.heatmap(rejected_df.T, cmap=sns.color_palette(["tab:blue", "tab:red"], as_cmap=True), vmin=0, vmax=1,cbar=True, linewidths=.5, xticklabels=1)
     ax.collections[0].colorbar.set_ticks([0.25, 0.75], labels=["kept", "rejected"])
     plt.title("H0 (isotropy) across groups")
     plt.xticks(rotation=90, fontsize=labelsize)

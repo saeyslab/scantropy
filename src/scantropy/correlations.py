@@ -93,14 +93,19 @@ def pearson_corr_coeff(data_reduced: np.ndarray,
         warnings.warn("data_full holds negative values, so it looks centered or scaled. The "
                       "correlations are unaffected, but the zeros that min_nonzero_obs and "
                       "min_nonzero_frac count are gone and min_std is no longer on the scale of "
-                      "the data, so the QC will filter almost nothing. Pass the log-normalised "
-                      "matrix instead.")
+                      "the data, so the QC will filter almost nothing. Pass the log-normalised, unscaled "
+                      "matrix to avoid this warning.")
 
     correlations = {}
 
     for group_name in np.unique(groupby):
         mask = (groupby == group_name)
-        n_obs_group = mask.sum()
+        n_obs_group = int(mask.sum())
+
+        if n_obs_group < 5:
+            warnings.warn(f"Group {str(group_name)!r} has {n_obs_group} observation(s); correlations are undefined/not reliable so they are set to 0.")
+            correlations[group_name] = np.zeros((data_full.shape[1], data_reduced.shape[1]), dtype=float)
+            continue
 
         feat_by_obs = data_full.T[:, mask]           # (n_features, n_obs_in_group)
         obs_by_dim = data_reduced[mask]               # (n_obs_in_group, n_reduced_features)
@@ -137,12 +142,8 @@ def pearson_corr_coeff(data_reduced: np.ndarray,
         min_nonzero = max(min_nonzero_obs, int(np.ceil(min_nonzero_frac * n_obs_group)))
         bad_features = (feat_std < min_std) | (n_nonzero < min_nonzero)
 
-        # Mask to 0, do not drop the rows and do not use NaN. Dropping would give each group a
-        # different number of rows (the mask is per group) and break the row i <-> feature_names[i]
-        # correspondence every consumer relies on. NaN would rank first, not last, in
-        # top_corr_by_dim's np.argsort(np.abs(...))[::-1], and would propagate through
-        # top_wcorr_tot's running np.maximum, wiping out a feature's real correlations in every
-        # other group. 0 is the neutral element for all of them.
+        # Mask to 0, do not drop the rows and do not use NaN. Dropping would give each group a different number of rows (the mask is per group) and break the row i <-> feature_names[i]
+        # Also, NaN would rank first, not last, in top_corr_by_dim's np.argsort(np.abs(...))[::-1], and would propagate through top_wcorr_tot's running np.maximum,
         feat_dim_corr[bad_features, :] = 0
 
         if bad_features.all():
