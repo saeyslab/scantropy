@@ -45,24 +45,30 @@ group_scores = group_anisotropy(data, group_array) #by default it will plot the 
 ```
 
 ### With AnnData
-Scantropy requires having a pca (or batch-corrected pca) in a `.obsm` slot and a nearest neighbors distance matrix/graph (e.g. output of `sc.pp.neighbors`) in a `obsp` slot.
+Scantropy requires having a pca (or batch-corrected pca) in a `.obsm` slot and a nearest neighbors distance matrix/graph (e.g. output of `sc.pp.neighbors`) in a `obsp` slot. For the full analysis, we recommend keeping the lognorm matrix in `.X` or stored in a `.layers` slot (which should be specified)
 
 ```python
-from scantropy import multiscale_anisotropy, group_anisotropy
+import scantropy as scan
 
 # Suppose `adata` is an anndata.AnnData object with valid .obsm['X_pca'] and .obsp['distances','connectivities'] 
-adata = multiscale_anisotropy(adata)
+scan.run_scantropy(adata) #will run only the multiscale analysis
 
-# Suppose .obs['cell_type'] is the grouping variable for your observations
-group_scores = group_anisotropy(adata, 'cell_type')
+# OR , for the full scantropy workflow. Suppose .obs['cell_type'] exists in the AnnData object and .layers['lognorm'] stores log-normalized & unscaled counts.
+scan.run_scantropy(adata, grouby= 'cell_type', data_full = 'lognorm')
+
+# Plot feature correlated with anisotropic dimensions
+scan.plot_genes(adata)
 ```
 
 As the documentation is still a work in progress, please use ```help()``` to check function parameters
 and the example notebooks in `example_notebooks/` for usage examples and further guidance.
 
 ```python
-help(multiscale_anistropy)
-help(group_anistropy)
+import scantropy as scan
+help(scan.run_scantropy)
+help(scan.plot_genes)
+help(scan.multiscale_anisotropy)
+help(scan.group_anisotropy)
 ```
 ## Copyright
 
