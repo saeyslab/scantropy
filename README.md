@@ -40,8 +40,10 @@ from scantropy import multiscale_anisotropy, group_anisotropy
 # Suppose `pca_matrix` is a numpy.ndarray in the shape (n_observations, n_pc).
 scores = multiscale_anisotropy(pca_matrix)
 
-# Suppose `group_array` is a 1-D numpy.ndarray containing labels for the observations in `pca_matrix`
-group_scores = group_anisotropy(data, group_array) #by default it will plot the anisotropy heatmap 
+# Suppose `group_array` is a 1-D numpy.ndarray containing labels for the
+# observations in `pca_matrix`
+# by default it will plot the anisotropy heatmap
+group_scores = group_anisotropy(data, group_array)
 ```
 
 ### With AnnData
@@ -50,11 +52,14 @@ Scantropy requires having a pca (or batch-corrected pca) in a `.obsm` slot and a
 ```python
 import scantropy as scan
 
-# Suppose `adata` is an anndata.AnnData object with valid .obsm['X_pca'] and .obsp['distances','connectivities'] 
-scan.run_scantropy(adata) #will run only the multiscale analysis
+# Suppose `adata` is an anndata.AnnData object with valid .obsm['X_pca']
+# and .obsp['distances', 'connectivities']
+scan.run_scantropy(adata)  # will run only the multiscale analysis
 
-# OR , for the full scantropy workflow. Suppose .obs['cell_type'] exists in the AnnData object and .layers['lognorm'] stores log-normalized & unscaled counts.
-scan.run_scantropy(adata, grouby= 'cell_type', data_full = 'lognorm')
+# OR, for the full scantropy workflow. Suppose .obs['cell_type'] exists in
+# the AnnData object and .layers['lognorm'] stores log-normalized &
+# unscaled counts.
+scan.run_scantropy(adata, groupby='cell_type', data_full='lognorm')
 
 # Plot feature correlated with anisotropic dimensions
 scan.plot_genes(adata)
