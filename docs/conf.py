@@ -77,7 +77,7 @@ myst_footnote_transition = False
 
 
 templates_path = ["_templates"]
-exclude_patterns = ["_build", "Thumbs.db", ".DS_Store", "**.ipynb_checkpoints"]
+exclude_patterns = ["_build", "Thumbs.db", ".DS_Store", "**.ipynb_checkpoints/**"]
 
 #--------- setup autoapi defaults for your api docs ---------------
 
