@@ -77,7 +77,16 @@ myst_footnote_transition = False
 
 
 templates_path = ["_templates"]
-exclude_patterns = ["_build", "Thumbs.db", ".DS_Store", "**.ipynb_checkpoints/**"]
+# "jupyter_execute" holds myst-nb's copies of the executed notebooks. It lives inside
+# the source dir, so without this Sphinx reads them as extra documents on every
+# rebuild after the first one.
+exclude_patterns = [
+    "_build",
+    "jupyter_execute",
+    "Thumbs.db",
+    ".DS_Store",
+    "**.ipynb_checkpoints/**",
+]
 
 #--------- setup autoapi defaults for your api docs ---------------
 

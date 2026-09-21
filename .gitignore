@@ -155,6 +155,9 @@ instance/
 # Sphinx documentation
 docs/_build/
 docs/api
+docs/autoapi/
+docs/jupyter_execute/
+docs/.jupyter_cache/
 
 # PyBuilder
 .pybuilder/
