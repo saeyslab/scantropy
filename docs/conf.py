@@ -33,7 +33,7 @@ except importlib.metadata.PackageNotFoundError:
 # Add any Sphinx extension module names here, as strings. They can be extensions
 # coming with Sphinx (named 'sphinx.ext.*') or your custom ones.
 extensions = [
-    "myst_parser",
+    "myst_nb",
     "sphinx_design",
     "sphinx_copybutton",
     "sphinx.ext.intersphinx",
@@ -45,6 +45,7 @@ extensions = [
     "autoapi.extension",
 ]
 
+nb_execution_mode = "off"
 # Support Markdown source files & rst for api docs
 source_suffix = [".rst", ".md"]
 
@@ -76,7 +77,16 @@ myst_footnote_transition = False
 
 
 templates_path = ["_templates"]
-exclude_patterns = ["_build", "Thumbs.db", ".DS_Store"]
+# "jupyter_execute" holds myst-nb's copies of the executed notebooks. It lives inside
+# the source dir, so without this Sphinx reads them as extra documents on every
+# rebuild after the first one.
+exclude_patterns = [
+    "_build",
+    "jupyter_execute",
+    "Thumbs.db",
+    ".DS_Store",
+    "**.ipynb_checkpoints/**",
+]
 
 #--------- setup autoapi defaults for your api docs ---------------
 

@@ -155,12 +155,16 @@ instance/
 # Sphinx documentation
 docs/_build/
 docs/api
+docs/autoapi/
+docs/jupyter_execute/
+docs/.jupyter_cache/
 
 # PyBuilder
 .pybuilder/
 target/
 
-# Jupyter Notebook
+# Jupyter Notebook folders local
+jupyter_ntbs
 
 # IPython
 
@@ -244,5 +248,5 @@ cython_debug/
 # Hatch-VCS
 _version.py
 
-#Locally sored data
+#Locally stored data
 data/

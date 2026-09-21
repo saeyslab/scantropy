@@ -1,4 +1,7 @@
-# Welcome to scantropy
+<div align="center">
+  <img src="https://raw.githubusercontent.com/LuLeom/scantropy/main/img/scantropy_logo.png" alt="scantropy logo" width="320">
+  <h1>Detect anisotropy in tabular data</h1>
+</div>
 
 |        |        |
 |--------|--------|
@@ -7,9 +10,7 @@
 
 *TODO: the above badges that indicate python version and package version will only work when package will be on PyPI.*
 
-**Scantropy** is a python package to detect anisotropy in tabular data.
-
-It provides two core workflows:
+**Scantropy** is a python package that provides two core workflows:
 
 - `multiscale_anisotropy(...)` to quantify anisotropy for each observation across multiple clustering scales.
 - `group_anisotropy(...)` to summarize anisotropy across categorical groups of observations (such as cell types) and visualize anisotropy across dimensions.
