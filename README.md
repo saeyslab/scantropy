@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="img/scantropy_logo.png" alt="scantropy logo" width="220">
+</p>
+
 # Welcome to scantropy
 
 |        |        |

@@ -13,7 +13,8 @@ Please describe changes for every Pull Request
 * Improved handling of anndata objects (PR #9)
 * Default leiden resolution to 3 instead of 5 (PR #12)
 * Added .gittatributes file (PR #13)
-  
+* docs/ includes a tutorial notebook and image logo added (PR #14)
+
 ## New Features
 * Implemented leiden clustering as default (PR #8)
 * Implemented correlations + plotting of correlated features (PR#12)
