@@ -1,8 +1,7 @@
-<p align="center">
-  <img src="img/scantropy_logo.png" alt="scantropy logo" width="320">
-</p>
-
-# Detect anisotropy in tabular data
+<div align="center">
+  <img src="https://raw.githubusercontent.com/LuLeom/scantropy/main/img/scantropy_logo.png" alt="scantropy logo" width="320">
+  <h1>Detect anisotropy in tabular data</h1>
+</div>
 
 |        |        |
 |--------|--------|
