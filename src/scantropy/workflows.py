@@ -50,9 +50,8 @@ def run_scantropy(adata: anndata.AnnData,
         Key in ``.obsm`` where the PCA representation is stored. Default is 'X_pca'.
         Must match the representation the neighbors graph was built on.
     skip_multiresolution : bool, optional
-        Whether to skip the multi-resolution analysis. If True, the ``resolution_min``, ``resolution_max`` and ``resolution_levels`` parameters are ignored.
-        If False, the multi-resolution analysis is run and a neighbour graph is required in the AnnData object (see `neighbors_key` parameter). Default is False.
-    resolution_min : float, optional
+        Whether to skip the multi-resolution analysis. If True, ``groupby`` must be specified; the ``resolution_min``, ``resolution_max`` and ``resolution_levels``
+        parameters are ignored, ``return_details`` has no effect, and ``adata.obs['anisotropy_score']`` is not written.    resolution_min : float, optional
         Minimum resolution parameter for leiden clustering. Default is 1. 
     resolution_max : float, optional
         Maximum resolution parameter for leiden clustering. Default is 3. 
