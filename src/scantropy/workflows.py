@@ -5,6 +5,7 @@ User facing module for the workflow of the scantropy package.
 import warnings
 
 import anndata
+import numpy as np
 
 from .anisotropy import group_anisotropy, multiscale_anisotropy
 from .correlations import pearson_corr_coeff
@@ -27,6 +28,7 @@ def run_scantropy(adata: anndata.AnnData,
                   figsize: tuple[int, int] = (10, 6),
                   prefix: str = 'dim',
                   data_full: None | str = None,
+                  mask_var: str | np.ndarray | None = None,
                   min_nonzero_obs: int = 10,
                   min_nonzero_frac: float = 0.05,
                   min_std: float = 0.01,
@@ -77,6 +79,12 @@ def run_scantropy(adata: anndata.AnnData,
         Expected to hold log-normalised values, matching the representation the PCA was computed
         from before any per-feature scaling. Scaled data leaves the correlations unchanged but
         makes ``min_nonzero_obs``, ``min_nonzero_frac`` and ``min_std`` inert.
+    mask_var : str or np.ndarray, optional
+        Subset of the features to correlate, as in scanpy: the name of a boolean column of
+        ``.var`` (``'highly_variable'``, say) or a boolean array of length ``adata.n_vars``,
+        where True keeps a feature. ``.uns['scantropy']['correlations']`` then holds only the
+        kept features, their names included. If not specified, every feature in ``data_full`` is used.
+        Only used when ``feat_associations`` is True.
     min_nonzero_obs : int, optional
         Minimum number of observations of a group in which a feature has to be non-zero for its
         correlations to be kept. Default is 10. Only used when ``feat_associations`` is True.
@@ -130,11 +138,20 @@ def run_scantropy(adata: anndata.AnnData,
         if data_full is None:
             warnings.warn("Using adata.X to compute correlations. A log-normalised & unscaled matrix is expected, matching the representation the PCA was computed from: scaled data leaves the correlations unchanged but makes the sparsity and variance QC inert." \
             "Set the `data_full` parameter to a `.layers` key to pick a different representation or ensure that `adata.X` is a log-normalised & unscaled matrix.")
+        if isinstance(mask_var, str):
+            if mask_var not in adata.var.columns:
+                raise ValueError(f"mask_var {mask_var!r} is not a column of adata.var. "
+                                 "Pass the name of a boolean `.var` column or a boolean array.")
+            mask = adata.var[mask_var].to_numpy()
+        else:
+            mask = mask_var
+
         adata.uns['scantropy']['correlations'] = pearson_corr_coeff(
             data_reduced=adata.obsm[pca_key],
             data_full=adata.layers[data_full] if data_full is not None else adata.X,
             groupby=adata.obs[groupby].to_numpy(),
             feature_names=adata.var_names.to_numpy(),
+            mask_var=mask,
             min_nonzero_obs=min_nonzero_obs,
             min_nonzero_frac=min_nonzero_frac,
             min_std=min_std,

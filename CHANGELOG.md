@@ -18,5 +18,6 @@ Please describe changes for every Pull Request
 ## New Features
 * Implemented leiden clustering as default (PR #8)
 * Implemented correlations + plotting of correlated features (PR#12)
+* `mask_var` parameter restricts the feature correlations to a subset of `.var`, e.g. the highly variable genes (PR #15)
 
 ## Bug fixes

@@ -9,6 +9,7 @@ def pearson_corr_coeff(data_reduced: np.ndarray,
                       data_full: np.ndarray | sp.sparse.spmatrix,
                       groupby: np.ndarray,
                       feature_names: np.ndarray,
+                      mask_var: np.ndarray | None = None,
                       min_nonzero_obs: int = 10,
                       min_nonzero_frac: float = 0.05,
                       min_std: float = 0.01,
@@ -35,6 +36,14 @@ def pearson_corr_coeff(data_reduced: np.ndarray,
         Array of shape (n_obs,) indicating the group each observation belongs to.
     feature_names : np.ndarray
         Names of the columns of `data_full`, of length n_full_features.
+    mask_var : np.ndarray, optional
+        Boolean array of length n_full_features selecting the features of `data_full` to
+        correlate, in the same sense as scanpy's `mask_var`: True keeps a feature, False masks
+        it out. Masked-out features are dropped rather than zeroed, so every group's matrix has
+        one row per selected feature and the returned `feature_names` is subset alongside it,
+        keeping row i pointing at feature_names[i]. Restricting the correlations to the features
+        `data_reduced` was computed from, typically the highly variable ones, is both cheaper and
+        easier to read. If None, every feature is used.
     min_nonzero_obs : int, default 10
         Minimum number of observations of a group in which a feature has to be non-zero for its
         correlations to be kept. Combined with `min_nonzero_frac` as
@@ -57,7 +66,7 @@ def pearson_corr_coeff(data_reduced: np.ndarray,
     tuple[dict[str, np.ndarray], np.ndarray]
         A dictionary mapping each group to its (n_full_features, n_reduced_features) array
         of correlation coefficients, together with the names of the features those rows
-        refer to.
+        refer to. Both hold only the features selected by `mask_var` when one is given.
 
     Notes
     -----
@@ -82,6 +91,21 @@ def pearson_corr_coeff(data_reduced: np.ndarray,
         raise ValueError(f"min_nonzero_frac must lie between 0 and 1, got {min_nonzero_frac}.")
     if min_std < 0:
         raise ValueError(f"min_std must be non-negative, got {min_std}.")
+
+    # Subset before anything else, so the QC, the warnings and the returned feature names all
+    # describe the features that were actually correlated.
+    if mask_var is not None:
+        mask_var = np.asarray(mask_var)
+        if mask_var.dtype != bool:
+            raise ValueError(f"mask_var must be a boolean array, got dtype {mask_var.dtype}.")
+        if mask_var.shape != (data_full.shape[1],):
+            raise ValueError(f"mask_var has shape {mask_var.shape}, "
+                             f"but data_full has {data_full.shape[1]} features")
+        if not mask_var.any():
+            raise ValueError("mask_var selects no feature; at least one entry has to be True.")
+        kept = np.flatnonzero(mask_var)
+        data_full = data_full[:, kept]
+        feature_names = feature_names[kept]
 
     # The sparsity thresholds count zeros and min_std is on the scale of the data, so centered or
     # scaled input silently defeats both. Negative values are the tell-tale sign.
