@@ -21,3 +21,4 @@ Please describe changes for every Pull Request
 * `mask_var` parameter restricts the feature correlations to a subset of `.var`, e.g. the highly variable genes (PR #16)
 
 ## Bug fixes
+* `pearson_corr_coeff` returns a dict with keys 'correlations' and 'feature_names' instead of a tuple, which anndata cannot write: `adata.write_h5ad` failed on `.uns['scantropy']['raw_correlations']` (PR #17)

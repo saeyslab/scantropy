@@ -42,7 +42,7 @@ def anisotropy_heatmap(Es_dict: dict[str, np.ndarray],
 
     return None
 
-def plot_gene_by_dim(corr_result: tuple[dict[str, np.ndarray], np.ndarray],
+def plot_gene_by_dim(corr_result: dict,
                      rejected_dict: dict[str, np.ndarray],
                      n: int = 20,
                      group: str = 'all',
@@ -65,10 +65,10 @@ def plot_gene_by_dim(corr_result: tuple[dict[str, np.ndarray], np.ndarray],
 
     Parameters
     ----------
-    corr_result : tuple[dict[str, np.ndarray], np.ndarray]
-        Output of `pearson_corr_coeff`: a (correlations, feature_names) pair, where
-        correlations maps group -> (n_full_features, n_reduced_features) array and
-        feature_names holds the names of the full features.
+    corr_result : dict
+        Output of `pearson_corr_coeff`, as stored in `.uns['scantropy']['raw_correlations']`:
+        'correlations' maps group -> (n_full_features, n_reduced_features) array and
+        'feature_names' holds the names of the full features.
     rejected_dict : dict[str, np.ndarray]
         Output of `group_anisotropy`: group -> boolean array of shape (n_reduced_features,)
         flagging anisotropic dimensions.
