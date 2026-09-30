@@ -82,7 +82,7 @@ def run_scantropy(adata: anndata.AnnData,
     mask_var : str or np.ndarray, optional
         Subset of the features to correlate, as in scanpy: the name of a boolean column of
         ``.var`` (``'highly_variable'``, say) or a boolean array of length ``adata.n_vars``,
-        where True keeps a feature. ``.uns['scantropy']['correlations']`` then holds only the
+        where True keeps a feature. ``.uns['scantropy']['raw_correlations']`` then holds only the
         kept features, their names included. If not specified, every feature in ``data_full`` is used.
         Only used when ``feat_associations`` is True.
     min_nonzero_obs : int, optional
@@ -103,7 +103,7 @@ def run_scantropy(adata: anndata.AnnData,
         Results are stored in ``adata``: per-observation scores in
         ``.obs['anisotropy_score']``, group results in
         ``.uns['scantropy']['group_anisotropy']`` and, when ``feat_associations`` is
-        True, the correlations in ``.uns['scantropy']['correlations']``.
+        True, the correlations in ``.uns['scantropy']['raw_correlations']``.
     """
 
     if skip_multiresolution == True and groupby is None:
@@ -146,7 +146,7 @@ def run_scantropy(adata: anndata.AnnData,
         else:
             mask = mask_var
 
-        adata.uns['scantropy']['correlations'] = pearson_corr_coeff(
+        adata.uns['scantropy']['raw_correlations'] = pearson_corr_coeff(
             data_reduced=adata.obsm[pca_key],
             data_full=adata.layers[data_full] if data_full is not None else adata.X,
             groupby=adata.obs[groupby].to_numpy(),
@@ -168,12 +168,12 @@ def plot_genes(adata: anndata.AnnData,
                show: bool = True) -> dict | None:
     """Plot the most strongly correlated features for each anisotropic dimension of each group.
     
-    Requires that ``run_scantropy`` has been run with ``feat_associations=True``, which stores feature correlations in ``adata.uns['scantropy']['correlations']``
+    Requires that ``run_scantropy`` has been run with ``feat_associations=True``, which stores feature correlations in ``adata.uns['scantropy']['raw_correlations']``
 
     Parameters
     ----------
     adata : anndata.AnnData
-        AnnData object having a valid ``.uns['scantropy']['correlations']`` entry, which is created by ``run_scantropy`` with ``feat_associations=True``.
+        AnnData object having a valid ``.uns['scantropy']['raw_correlations']`` entry, which is created by ``run_scantropy`` with ``feat_associations=True``.
     n : int, default 20
         Number of most strongly correlated features to plot per dimension.
     group : str, default 'all'
@@ -197,10 +197,11 @@ def plot_genes(adata: anndata.AnnData,
         None when `show` is True, otherwise the figure of each plotted group.
     """
 
-    if 'scantropy' not in adata.uns or 'correlations' not in adata.uns['scantropy']:
-        raise ValueError("adata.uns['scantropy']['correlations'] not found. Run `run_scantropy` with `feat_associations=True` first.")
 
-    res = plot_gene_by_dim(corr_result=adata.uns['scantropy']['correlations'],
+    if 'scantropy' not in adata.uns or 'raw_correlations' not in adata.uns['scantropy']:
+        raise ValueError("adata.uns['scantropy']['raw_correlations'] not found. Run `run_scantropy` with `feat_associations=True` first.")
+
+    res = plot_gene_by_dim(corr_result=adata.uns['scantropy']['raw_correlations'],
                      rejected_dict=adata.uns['scantropy']['group_anisotropy']['rejected_results'],
                      n=n,
                      group=group,

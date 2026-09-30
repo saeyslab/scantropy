@@ -223,36 +223,49 @@ def top_corr_by_dim(corr_result: tuple[dict[str, np.ndarray], np.ndarray],
     return top_corr
 
 
-# def top_wcorr_tot(corr_result: tuple[dict[str, np.ndarray], np.ndarray],
-#                 rejected_dict: dict[str, np.ndarray],
-#                 Es_dict: dict[str, np.ndarray],
-#                 n: int = 20,
-#                 ) -> dict[str, float]:
-#     """"
-#     Compute the most anistropic genes globally (across all groups and dimensions) in the following way:
+def top_corr(corr_result: tuple[dict[str, np.ndarray], np.ndarray],
+                rejected_dict: dict[str, np.ndarray],
+                n: int = 20,
+                threshold: float = 0.4,
+                ) -> dict[str, set[str]]:
+    """For each group, pool the features most strongly correlated with its anisotropic dimensions.
+       Unlike `top_corr_by_dim`, the per-dimension lists are merged into one non-redundant set per
+       group: a feature that ranks high in several dimensions is kept once.
 
-#     Initialise an array with shape (n_full_features,) to hold the maximum weighted correlation for each feature across all groups and dimensions.
-#     For each group:
-#     - Multiply the correlation matrix (n_full_features, n_reduced_features) with (1 - Es) (n_reduced_features,) to get a weighted correlation matrix (n_full_features, n_reduced_features)
-#     - Subset to only anisotropic dimensions (n_full_features, n_anisotropic_dimensions)
-#     - Take the maximum absolute correlation across anisotropic dimensions (n_full_features,) for each feature
-#     - Update the global maximum weighted correlation array with the maximum of the current group and the previous maximums.
+    Parameters
+    ----------
+    corr_result : tuple[dict[str, np.ndarray], np.ndarray]
+        Output of `pearson_corr_coeff`: a (correlations, feature_names) pair, where
+        correlations maps group -> (n_full_features, n_reduced_features) array and
+        feature_names holds the names of the full features.
+    rejected_dict : dict[str, np.ndarray]
+        Output of `group_anisotropy`: group -> boolean array of shape (n_reduced_features,)
+        flagging anisotropic dimensions.
+    n : int, default 20
+        Number of most strongly correlated features (by absolute correlation) to keep
+        per dimension, before the threshold is applied.
+    threshold : float, default 0.4
+        Minimum absolute correlation a feature has to reach in a dimension to be kept for
+        that dimension. Fewer than `n` features are kept from a dimension when not that many
+        clear the threshold, and a group whose dimensions hold nothing above it maps to an
+        empty set. Set to 0 to keep the top `n` features of every dimension.
 
-#     Finally, return the n features with the highest maximum weighted correlation across all groups and dimensions.
-#     The output is in the form of a dictionary containing tuples of (feature_name, max_weighted_correlation) for the top n features.
-#     """
-#     correlations, feature_names = corr_result
-#     max_wcorr = np.zeros(len(feature_names))
+    Returns
+    -------
+    dict[str, set[str]]
+        For each group, the set of names of the features selected across its anisotropic
+        dimensions.
+    """
+    correlations, feature_names = corr_result
+    top_corr = {}
 
-#     for group, corr in correlations.items():
-#         anisotropic = np.flatnonzero(rejected_dict[group])
-#         if anisotropic.size == 0:
-#             continue
+    for group, corr in correlations.items():
+        top_corr[group] = set()
 
-#         wcorr = corr * (1 - np.asarray(Es_dict[group]))[None, :]    # weighted correlations
-#         group_max = np.abs(wcorr[:, anisotropic]).max(axis=1)
-#         max_wcorr = np.maximum(max_wcorr, group_max)
+        for dim in np.flatnonzero(rejected_dict[group]):
+            abs_corr = np.abs(corr[:, dim])
+            top_idx = np.argsort(abs_corr)[::-1][:n]
+            top_idx = top_idx[abs_corr[top_idx] >= threshold]
+            top_corr[group].update(str(name) for name in feature_names[top_idx])
 
-#     top_idx = np.argsort(max_wcorr)[::-1][:n]
-
-#     return dict(zip(feature_names[top_idx], max_wcorr[top_idx]))
+    return top_corr
