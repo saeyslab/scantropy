@@ -110,7 +110,7 @@ def run_scantropy(adata: anndata.AnnData,
         raise ValueError("Either `skip_multiresolution` must be False, or `groupby` must be specified.")
 
     if skip_multiresolution:
-        warnings.warn("Skipping multi-resolution analysis, running only anisotropy test")
+        warnings.warn("Skipping multi-resolution analysis, running only group level analysis.")
     else:
         multiscale_anisotropy(adata,
                     alpha=alpha,
