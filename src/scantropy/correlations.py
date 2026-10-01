@@ -13,7 +13,7 @@ def pearson_corr_coeff(data_reduced: np.ndarray,
                       min_nonzero_obs: int = 10,
                       min_nonzero_frac: float = 0.05,
                       min_std: float = 0.01,
-                        ) -> tuple[dict[str, np.ndarray], np.ndarray]:
+                        ) -> dict[str, typing.Any]:
     """Compute Pearson correlation coefficients between reduced and full data.
     Supports both dense and sparse data formats. Features that are too sparse or too
     invariant within a group have their correlations set to 0 rather than dropped.
@@ -63,10 +63,11 @@ def pearson_corr_coeff(data_reduced: np.ndarray,
 
     Returns
     -------
-    tuple[dict[str, np.ndarray], np.ndarray]
-        A dictionary mapping each group to its (n_full_features, n_reduced_features) array
-        of correlation coefficients, together with the names of the features those rows
-        refer to. Both hold only the features selected by `mask_var` when one is given.
+    dict[str, typing.Any]
+        'correlations': a dictionary mapping each group to its (n_full_features,
+        n_reduced_features) array of correlation coefficients, and 'feature_names': the names
+        of the features those rows refer to. Both hold only the features selected by `mask_var`
+        when one is given. A dict rather than a tuple, so it can be written to .h5ad.
 
     Notes
     -----
@@ -126,7 +127,7 @@ def pearson_corr_coeff(data_reduced: np.ndarray,
         mask = (groupby == group_name)
         n_obs_group = int(mask.sum())
 
-        if n_obs_group < 5:
+        if n_obs_group < 10:
             warnings.warn(f"Group {str(group_name)!r} has {n_obs_group} observation(s); correlations are undefined/not reliable so they are set to 0.")
             correlations[group_name] = np.zeros((data_full.shape[1], data_reduced.shape[1]), dtype=float)
             continue
@@ -180,10 +181,10 @@ def pearson_corr_coeff(data_reduced: np.ndarray,
 
 
 
-    return correlations, feature_names
+    return {'correlations': correlations, 'feature_names': feature_names}
 
 
-def top_corr_by_dim(corr_result: tuple[dict[str, np.ndarray], np.ndarray],
+def top_corr_by_dim(corr_result: dict[str, typing.Any],
                 rejected_dict: dict[str, np.ndarray],
                 n: int = 20,
                 ) -> dict[str, dict[int, list[tuple[str, float]]]]:
@@ -192,10 +193,10 @@ def top_corr_by_dim(corr_result: tuple[dict[str, np.ndarray], np.ndarray],
        
     Parameters
     ----------
-    corr_result : tuple[dict[str, np.ndarray], np.ndarray]
-        Output of `pearson_corr_coeff`: a (correlations, feature_names) pair, where
-        correlations maps group -> (n_full_features, n_reduced_features) array and
-        feature_names holds the names of the full features.
+    corr_result : dict[str, typing.Any]
+        Output of `pearson_corr_coeff`, as stored in `.uns['scantropy']['raw_correlations']`:
+        'correlations' maps group -> (n_full_features, n_reduced_features) array and
+        'feature_names' holds the names of the full features.
     rejected_dict : dict[str, np.ndarray]
         Output of `group_anisotropy`: group -> boolean array of shape (n_reduced_features,)
         flagging anisotropic dimensions.
@@ -209,7 +210,7 @@ def top_corr_by_dim(corr_result: tuple[dict[str, np.ndarray], np.ndarray],
         For each group, a dict mapping anisotropic dimension index to a list of n
         (feature_name, correlation) tuples, ordered by decreasing absolute correlation.
     """
-    correlations, feature_names = corr_result
+    correlations, feature_names = corr_result['correlations'], corr_result['feature_names']
     top_corr = {}
 
     for group, corr in correlations.items():
@@ -223,36 +224,51 @@ def top_corr_by_dim(corr_result: tuple[dict[str, np.ndarray], np.ndarray],
     return top_corr
 
 
-# def top_wcorr_tot(corr_result: tuple[dict[str, np.ndarray], np.ndarray],
-#                 rejected_dict: dict[str, np.ndarray],
-#                 Es_dict: dict[str, np.ndarray],
-#                 n: int = 20,
-#                 ) -> dict[str, float]:
-#     """"
-#     Compute the most anistropic genes globally (across all groups and dimensions) in the following way:
+def top_corr(corr_result: dict[str, typing.Any],
+                rejected_dict: dict[str, np.ndarray],
+                n: int = 20,
+                threshold: float = 0.4,
+                ) -> dict[str, list[str]]:
+    """For each group, pool the features most strongly correlated with its anisotropic dimensions.
+       Unlike `top_corr_by_dim`, the per-dimension lists are merged into one non-redundant list per
+       group: a feature that ranks high in several dimensions is kept once.
 
-#     Initialise an array with shape (n_full_features,) to hold the maximum weighted correlation for each feature across all groups and dimensions.
-#     For each group:
-#     - Multiply the correlation matrix (n_full_features, n_reduced_features) with (1 - Es) (n_reduced_features,) to get a weighted correlation matrix (n_full_features, n_reduced_features)
-#     - Subset to only anisotropic dimensions (n_full_features, n_anisotropic_dimensions)
-#     - Take the maximum absolute correlation across anisotropic dimensions (n_full_features,) for each feature
-#     - Update the global maximum weighted correlation array with the maximum of the current group and the previous maximums.
+    Parameters
+    ----------
+    corr_result : dict[str, typing.Any]
+        Output of `pearson_corr_coeff`, as stored in `.uns['scantropy']['raw_correlations']`:
+        'correlations' maps group -> (n_full_features, n_reduced_features) array and
+        'feature_names' holds the names of the full features.
+    rejected_dict : dict[str, np.ndarray]
+        Output of `group_anisotropy`: group -> boolean array of shape (n_reduced_features,)
+        flagging anisotropic dimensions.
+    n : int, default 20
+        Number of most strongly correlated features (by absolute correlation) to keep
+        per dimension, before the threshold is applied.
+    threshold : float, default 0.4
+        Minimum absolute correlation a feature has to reach in a dimension to be kept for
+        that dimension. Fewer than `n` features are kept from a dimension when not that many
+        clear the threshold, and a group whose dimensions hold nothing above it maps to an
+        empty list. Set to 0 to keep the top `n` features of every dimension.
 
-#     Finally, return the n features with the highest maximum weighted correlation across all groups and dimensions.
-#     The output is in the form of a dictionary containing tuples of (feature_name, max_weighted_correlation) for the top n features.
-#     """
-#     correlations, feature_names = corr_result
-#     max_wcorr = np.zeros(len(feature_names))
+    Returns
+    -------
+    dict[str, list[str]]
+        For each group, the names of the features selected across its anisotropic dimensions,
+        each listed once and sorted alphabetically.
+    """
+    correlations, feature_names = corr_result['correlations'], corr_result['feature_names']
+    top_corr = {}
 
-#     for group, corr in correlations.items():
-#         anisotropic = np.flatnonzero(rejected_dict[group])
-#         if anisotropic.size == 0:
-#             continue
+    for group, corr in correlations.items():
+        top_corr[group] = set()
 
-#         wcorr = corr * (1 - np.asarray(Es_dict[group]))[None, :]    # weighted correlations
-#         group_max = np.abs(wcorr[:, anisotropic]).max(axis=1)
-#         max_wcorr = np.maximum(max_wcorr, group_max)
+        for dim in np.flatnonzero(rejected_dict[group]):
+            abs_corr = np.abs(corr[:, dim])
+            top_idx = np.argsort(abs_corr)[::-1][:n]
+            top_idx = top_idx[abs_corr[top_idx] >= threshold]
+            top_corr[group].update(str(name) for name in feature_names[top_idx])
 
-#     top_idx = np.argsort(max_wcorr)[::-1][:n]
+        top_corr[group] = sorted(top_corr[group])
 
-#     return dict(zip(feature_names[top_idx], max_wcorr[top_idx]))
+    return top_corr
