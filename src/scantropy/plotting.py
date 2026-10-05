@@ -3,11 +3,20 @@ Functions that help with plotting the anisotropy score and related visualization
 """
 
 import matplotlib.pyplot as plt
+from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.figure import Figure
-from matplotlib.patches import Rectangle
+from matplotlib.patches import Patch, Rectangle
 import seaborn as sns
+from seaborn.matrix import ClusterGrid
 import pandas as pd
 import numpy as np
+
+# Eight categorical hues in fixed order for the modules, gray for the genes left out of any
+# module, and a blue <-> red diverging map around a gray midpoint for the correlations.
+MODULE_COLORS = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#4a3aa7', '#e34948']
+UNASSIGNED_COLOR = '#e1e0d9'
+DIVERGING = LinearSegmentedColormap.from_list(
+    'scantropy_diverging', ['#104281', '#2a78d6', '#f0efec', '#e34948', '#8f1d1d'])
 
 def anisotropy_heatmap(Es_dict: dict[str, np.ndarray],
                        rejected_dict: dict[str, np.ndarray],
@@ -168,3 +177,54 @@ def plot_gene_by_dim(corr_result: dict,
     for fig in figures.values():  # closed, so a notebook shows them once and not twice
         plt.close(fig)
     return figures
+
+def plot_modules(sim: pd.DataFrame,
+                 Z: np.ndarray,
+                 modules: dict[str, list[str]],
+                 title: str | None = None) -> ClusterGrid:
+    """Clustered heatmap of a group's gene x gene similarity, genes coloured by module.
+
+    Parameters
+    ----------
+    sim : pd.DataFrame
+        Gene x gene similarity matrix, indexed by gene names on both axes.
+    Z : np.ndarray
+        Linkage of the genes, as returned by `scipy.cluster.hierarchy.linkage`.
+    modules : dict[str, list[str]]
+        One group's entry of `get_modules`: 'module_k' -> genes, hub genes first.
+    title : str, optional
+        Title of the figure, typically the group name.
+
+    Returns
+    -------
+    ClusterGrid
+        The seaborn grid, which holds the figure.
+
+    Notes
+    -----
+    Modules past the eighth are drawn in gray, like the genes in no module. The colour scale
+    is set by the 99th percentile of the absolute off-diagonal similarities rather than by
+    +-1, because the correlations between genes of single cells are mostly small.
+    """
+    color_of = {gene: color for color, genes in zip(MODULE_COLORS, modules.values()) for gene in genes}
+    colors = pd.Series([color_of.get(gene, UNASSIGNED_COLOR) for gene in sim.index],
+                       index=sim.index, name='module')
+    off_diag = np.abs(sim.to_numpy()[~np.eye(len(sim), dtype=bool)])
+    vmax = max(np.quantile(off_diag, 0.99), 0.1)
+
+    grid = sns.clustermap(sim, row_linkage=Z, col_linkage=Z, row_colors=colors, col_colors=colors,
+                          cmap=DIVERGING, center=0, vmin=-vmax, vmax=vmax,
+                          xticklabels=1, yticklabels=1, cbar_kws={'label': 'Spearman ρ'})
+    grid.ax_heatmap.tick_params(length=0, labelsize=min(8, 500 / len(sim)))
+    grid.ax_heatmap.set(xlabel='', ylabel='')
+
+    # The matrix is symmetric, so the column dendrogram repeats the row one: its space holds
+    # the legend instead.
+    legend_ax = grid.ax_col_dendrogram
+    legend_ax.clear()
+    legend_ax.axis('off')
+    handles = [Patch(color=color, label=f"{key} ({len(genes)}): {', '.join(genes[:3])}")
+               for color, (key, genes) in zip(MODULE_COLORS, modules.items())]
+    legend_ax.legend(handles=handles, loc='center left', ncol=2, frameon=False, fontsize=7)
+    grid.figure.suptitle(title)
+    return grid

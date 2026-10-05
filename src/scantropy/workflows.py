@@ -8,7 +8,8 @@ import anndata
 import numpy as np
 
 from .anisotropy import group_anisotropy, multiscale_anisotropy
-from .correlations import pearson_corr_coeff
+from .correlations import pearson_corr_coeff, top_corr
+from .modules import get_modules
 from .plotting import plot_gene_by_dim
 
 
@@ -103,11 +104,17 @@ def run_scantropy(adata: anndata.AnnData,
         Results are stored in ``adata``: per-observation scores in
         ``.obs['anisotropy_score']``, group results in
         ``.uns['scantropy']['group_anisotropy']`` and, when ``feat_associations`` is
-        True, the correlations in ``.uns['scantropy']['raw_correlations']``.
+        True, the correlations in ``.uns['scantropy']['raw_correlations']``. The arguments
+        of the run are kept in ``.uns['scantropy']['info']`` for downstream functions.
     """
 
     if skip_multiresolution == True and groupby is None:
         raise ValueError("Either `skip_multiresolution` must be False, or `groupby` must be specified.")
+
+    # Every argument, so downstream functions such as `get_modules` know how the data was processed.
+    info = {key: value for key, value in locals().items() if key != 'adata'}
+    info['figsize'] = list(figsize)  # tuples cannot be written to .h5ad
+    adata.uns.setdefault('scantropy', {})['info'] = info
 
     if skip_multiresolution:
         warnings.warn("Skipping multi-resolution analysis, running only group level analysis.")
@@ -159,6 +166,7 @@ def run_scantropy(adata: anndata.AnnData,
 
     return None
 
+############### POSSIBLY DEPRECATE BELOW ###############
 def plot_genes(adata: anndata.AnnData,
                n: int = 20,
                group: str = 'all',
@@ -210,3 +218,55 @@ def plot_genes(adata: anndata.AnnData,
                      figsize=figsize,
                      show=show)
     return res
+####################################################################
+
+def compute_modules(adata: anndata.AnnData,
+               n: int = 20,
+               threshold: float = 0.3,
+               max_dist: float = 0.5,
+               custom_dist: dict[str, float] | None = None,
+               min_size: int = 5,
+               plot: bool = False) -> None:
+    """Compute scantropy modules from the correlations stored in ``adata.uns['scantropy']['raw_correlations']``. Requires that ``run_scantropy`` has been run with ``feat_associations=True``.
+
+    Parameters
+    ----------
+    adata : anndata.AnnData
+        AnnData object processed by scantropy via `run_scantropy` with `feat_associations=True`. See `run_scantropy` for details.
+    n : int, default 20
+        Number of most strongly correlated features (by absolute correlation) to keep
+        per anisotropic dimension, before the threshold is applied.
+    threshold : float, default 0.4
+        Minimum absolute correlation a feature has to reach in a dimension to be kept for
+        that anisotropic dimension. Fewer than `n` features are kept from a dimension when not that many
+        clear the threshold, and a group whose dimensions hold nothing above it maps to an
+        empty list. Set to 0 to keep the top `n` features of every dimension.
+    max_dist : float, default 0.5
+            When creating modules, the height at which the tree is cut, in units of 1 - the correlation between profiles: the
+            profiles of a module's features correlate above 1 - max_dist on average. Lower it for
+            more, tighter modules. Ranges from 0, where only features with identical profiles
+            merge, to 2, from which all of a group's features fall in a single cluster.
+    custom_dist : dict[str, float], optional
+        {'group': height} at which that group's tree is cut, in place of `max_dist`. Sometimes
+        different groups have different expected structures, so this allows for more fine-grained
+        control. Groups not listed are cut at `max_dist`.
+    min_size : int, default 5
+        When creating modules, the minimum number of features for a cluster to be kept as a module.
+    plot : bool, default False
+            Whether to draw the clustered heatmap of each group, see `plot_modules`.
+    Returns
+    -------
+    None"""
+
+    adata.uns['scantropy']['correlations'] = top_corr(adata.uns['scantropy']['raw_correlations'],
+                                                      rejected_dict=adata.uns['scantropy']['group_anisotropy']['rejected_results'],
+                                                      n=n,
+                                                      threshold=threshold)
+
+    adata.uns['scantropy']['modules'] = get_modules(adata,
+                                                    max_dist=max_dist,
+                                                    custom_dist=custom_dist,
+                                                    min_size=min_size,
+                                                    plot=plot)
+    
+    return None
