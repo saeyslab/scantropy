@@ -98,6 +98,8 @@ autoapi_dirs = ["../src"]
 autoapi_add_toctree = False
 autoapi_keep_files = False
 autoapi_options = ["members", "undoc-members", "show-inheritance"]
+# Give every function (and class) its own page instead of one page per module
+autoapi_own_page_level = "function"
 
 # -- Options for HTML output ---------------------------------------------------
 

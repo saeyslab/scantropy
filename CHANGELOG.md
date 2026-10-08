@@ -5,7 +5,8 @@ Please describe changes for every Pull Request
 ## Major Changes
 * Scantropy implemented as a package (PR #6)
 * Added AnnData support (PR #8)
-* `worfklows` module allow to run end-to-end scantropy pipeline on AnnData objects with few user-facing commands (PR #12)
+* `workflows.py` module allow to run end-to-end scantropy pipeline on AnnData objects with few user-facing commands (PR #12)
+* Implemented scantropy modules/metamodules in `modules.py` (PR#18)
 
 ## Minor Changes
 * Created .github folder and pull request template (PR #7)
@@ -19,6 +20,7 @@ Please describe changes for every Pull Request
 * Implemented leiden clustering as default (PR #8)
 * Implemented correlations + plotting of correlated features (PR#12)
 * `mask_var` parameter restricts the feature correlations to a subset of `.var`, e.g. the highly variable genes (PR #16)
+* New plotting functions for modules and metamodules (PR #18)
 
 ## Bug fixes
 * `pearson_corr_coeff` returns a dict with keys 'correlations' and 'feature_names' instead of a tuple, which anndata cannot write: `adata.write_h5ad` failed on `.uns['scantropy']['raw_correlations']` (PR #17)

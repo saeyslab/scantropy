@@ -227,7 +227,7 @@ def top_corr_by_dim(corr_result: dict[str, typing.Any],
 def top_corr(corr_result: dict[str, typing.Any],
                 rejected_dict: dict[str, np.ndarray],
                 n: int = 20,
-                threshold: float = 0.4,
+                threshold: float = 0.3,
                 ) -> dict[str, list[str]]:
     """For each group, pool the features most strongly correlated with its anisotropic dimensions.
        Unlike `top_corr_by_dim`, the per-dimension lists are merged into one non-redundant list per
@@ -244,10 +244,10 @@ def top_corr(corr_result: dict[str, typing.Any],
         flagging anisotropic dimensions.
     n : int, default 20
         Number of most strongly correlated features (by absolute correlation) to keep
-        per dimension, before the threshold is applied.
-    threshold : float, default 0.4
+        per anisotropic dimension, before the threshold is applied.
+    threshold : float, default 0.3
         Minimum absolute correlation a feature has to reach in a dimension to be kept for
-        that dimension. Fewer than `n` features are kept from a dimension when not that many
+        that anisotropic dimension. Fewer than `n` features are kept from a dimension when not that many
         clear the threshold, and a group whose dimensions hold nothing above it maps to an
         empty list. Set to 0 to keep the top `n` features of every dimension.
 

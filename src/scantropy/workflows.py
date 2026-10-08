@@ -6,9 +6,11 @@ import warnings
 
 import anndata
 import numpy as np
+import pandas as pd
 
 from .anisotropy import group_anisotropy, multiscale_anisotropy
-from .correlations import pearson_corr_coeff
+from .correlations import pearson_corr_coeff, top_corr
+from .modules import get_modules, get_metamodules
 from .plotting import plot_gene_by_dim
 
 
@@ -103,7 +105,8 @@ def run_scantropy(adata: anndata.AnnData,
         Results are stored in ``adata``: per-observation scores in
         ``.obs['anisotropy_score']``, group results in
         ``.uns['scantropy']['group_anisotropy']`` and, when ``feat_associations`` is
-        True, the correlations in ``.uns['scantropy']['raw_correlations']``.
+        True, the correlations in ``.uns['scantropy']['raw_correlations']``, together with
+        the ``groupby`` and ``data_full`` they were computed with.
     """
 
     if skip_multiresolution == True and groupby is None:
@@ -146,7 +149,7 @@ def run_scantropy(adata: anndata.AnnData,
         else:
             mask = mask_var
 
-        adata.uns['scantropy']['raw_correlations'] = pearson_corr_coeff(
+        raw = pearson_corr_coeff(
             data_reduced=adata.obsm[pca_key],
             data_full=adata.layers[data_full] if data_full is not None else adata.X,
             groupby=adata.obs[groupby].to_numpy(),
@@ -156,9 +159,12 @@ def run_scantropy(adata: anndata.AnnData,
             min_nonzero_frac=min_nonzero_frac,
             min_std=min_std,
         )
+        raw.update(groupby=groupby, data_full=data_full)  # so `get_modules` reads the same cells and matrix
+        adata.uns['scantropy']['raw_correlations'] = raw
 
     return None
 
+############### POSSIBLY DEPRECATE BELOW ###############
 def plot_genes(adata: anndata.AnnData,
                n: int = 20,
                group: str = 'all',
@@ -210,3 +216,113 @@ def plot_genes(adata: anndata.AnnData,
                      figsize=figsize,
                      show=show)
     return res
+####################################################################
+
+def compute_modules(adata: anndata.AnnData,
+               n: int = 20,
+               threshold: float = 0.3,
+               max_dist: float = 0.5,
+               custom_dist: dict[str, float] | None = None,
+               min_size: int = 5,
+               plot: bool = False) -> None:
+    """Compute scantropy modules from the correlations stored in ``adata.uns['scantropy']['raw_correlations']``. Requires that ``run_scantropy`` has been run with ``feat_associations=True``.
+
+    Parameters
+    ----------
+    adata : anndata.AnnData
+        AnnData object processed by scantropy via `run_scantropy` with `feat_associations=True`. See `run_scantropy` for details.
+    n : int, default 20
+        Number of most strongly correlated features (by absolute correlation) to keep
+        per anisotropic dimension, before the threshold is applied.
+    threshold : float, default 0.3
+        Minimum absolute correlation a feature has to reach in a dimension to be kept for
+        that anisotropic dimension. Fewer than `n` features are kept from a dimension when not that many
+        clear the threshold, and a group whose dimensions hold nothing above it maps to an
+        empty list. Set to 0 to keep the top `n` features of every dimension.
+    max_dist : float, default 0.5
+            When creating modules, the height at which the tree is cut, in units of 1 - the correlation between profiles: the
+            profiles of a module's features correlate above 1 - max_dist on average. Lower it for
+            more, tighter modules. Ranges from 0, where only features with identical profiles
+            merge, to 2, from which all of a group's features fall in a single cluster.
+    custom_dist : dict[str, float], optional
+        {'group': height} at which that group's tree is cut, in place of `max_dist`. Sometimes
+        different groups have different expected structures, so this allows for more fine-grained
+        control. Groups not listed are cut at `max_dist`.
+    min_size : int, default 5
+        When creating modules, the minimum number of features for a cluster to be kept as a module.
+    plot : bool, default False
+            Whether to draw the clustered heatmap of each group, see `plot_modules`.
+    Returns
+    -------
+    None
+        Modules are stored in ``adata.uns['scantropy']['modules']``"""
+
+    if 'scantropy' not in adata.uns or 'raw_correlations' not in adata.uns['scantropy']:
+        raise ValueError("adata.uns['scantropy']['raw_correlations'] not found. Run `run_scantropy` with `feat_associations=True` first.")
+
+    adata.uns['scantropy']['correlations'] = top_corr(adata.uns['scantropy']['raw_correlations'],
+                                                      rejected_dict=adata.uns['scantropy']['group_anisotropy']['rejected_results'],
+                                                      n=n,
+                                                      threshold=threshold)
+
+    adata.uns['scantropy']['modules'] = get_modules(adata,
+                                                    max_dist=max_dist,
+                                                    custom_dist=custom_dist,
+                                                    min_size=min_size,
+                                                    plot=plot)
+    
+    return None
+
+def compute_metamodules(adata: anndata.AnnData,
+                        max_dist: float = 0.9,
+                        min_frac: float = 0.5,
+                        min_size: int = 3,
+                        plot: bool = False,
+                        verbose: bool = False,
+                        ) -> None:
+    """Compute metamodules from the modules stored in ``adata.uns['scantropy']['modules']``. Requires that ``compute_modules`` has been run.
+
+    Parameters
+    ----------
+    adata : anndata.AnnData
+        The AnnData object containing the modules.
+    max_dist : float, default 0.9
+        Height at which the tree of modules is cut, in units of 1 - Jaccard: the modules of a
+        metamodule have a Jaccard index above 1 - max_dist on average. Ranges from 0, where only
+        modules with identical genes merge, to 1, from which all modules fall in a single cluster.
+        Raise it to merge more modules, lower it to split them.
+        As the default parameter might not
+        always be optimal, we recommend to check and eventually fine-tune it by setting ``plot=True``.
+    min_frac : float, default 0.5
+        Minimum fraction of a metamodule's modules a gene has to be in to be kept, and at least two
+        of them.
+    min_size : int, default 3
+        Minimum number of genes for a metamodule to be kept.
+    plot : bool, default False
+        Whether to draw the clustered heatmap of the modules, see `plot_metamodules`.
+    verbose : bool, default False
+        Whether ``metamodules_info`` holds all its columns, or only 'name', 'genes' and 'group'.
+
+    Returns
+    -------
+    None
+        Metamodules are stored in ``adata.uns['scantropy']['metamodules']`` and a pandas DataFrame
+        describing them, one row per metamodule, in ``adata.uns['scantropy']['metamodules_info']``.
+    """
+
+    if 'scantropy' not in adata.uns or 'modules' not in adata.uns['scantropy']:
+        raise ValueError("adata.uns['scantropy']['modules'] not found. Run `compute_modules` first.")
+
+    metamodules, table = get_metamodules(adata.uns['scantropy']['modules'],
+                                            max_dist=max_dist,
+                                             min_frac=min_frac,
+                                             min_size=min_size,
+                                             plot=plot,
+                                             verbose=verbose)
+
+    adata.uns['scantropy']['metamodules'] = metamodules
+    # anndata cannot write list cells, so the stored table joins them; the lists are in 'metamodules'.
+    lists = [col for col in ('genes', 'group', 'group_info') if col in table]
+    adata.uns['scantropy']['metamodules_info'] = table.assign(**{col: table[col].map(', '.join) for col in lists})
+
+    return None
