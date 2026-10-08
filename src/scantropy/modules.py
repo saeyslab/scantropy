@@ -156,7 +156,7 @@ def get_metamodules(modules: dict[str, dict[str, list[str]]],
         'meta_1', 'meta_2', ... -> {'genes': genes, 'groups': groups}. Metamodules are numbered by
         the number of groups they span, then by their number of genes, so the programs shared by
         most groups come first. Genes are ordered by the number of modules they are in, most shared
-        first; groups are the table's 'group' column.
+        first.
     pd.DataFrame
         One row per metamodule: 'name', its key in the dict; 'n_genes'; 'n_groups'; 'genes';
         'group', the groups whose modules built it; and 'group_info', those modules as
@@ -165,8 +165,7 @@ def get_metamodules(modules: dict[str, dict[str, list[str]]],
     Notes
     -----
     Unlike the genes in `get_modules`, the modules are clustered on their similarity itself, not
-    on their profiles. A Jaccard index is an exact count of shared genes, with no noise for the
-    profiles to pool, and most modules share no gene at all.
+    on their profiles.
 
     Examples
     --------
@@ -174,7 +173,7 @@ def get_metamodules(modules: dict[str, dict[str, list[str]]],
     Jaccard(B, C) = 0, are at distances 0.4, 0.6 and 1.0. A and B are closest, so they merge
     first, at 0.4. The distance from {A, B} to C is then the mean of 0.6 and 1.0, so C joins at
     0.8. With max_dist=0.7 the tree is cut between the two merges: {A, B} is a metamodule and C,
-    alone, is dropped. With max_dist=0.9 all three form one. Set plot=True to see the tree and the cut
+    alone, is dropped. With max_dist=0.9 all three form one. Set plot=True to check the tree and the cut
     to fine-tune max_dist. 
 
     >>> meta, table = get_metamodules(adata.uns['scantropy']['modules'], plot=True)
