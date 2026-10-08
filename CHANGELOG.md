@@ -5,7 +5,7 @@ Please describe changes for every Pull Request
 ## Major Changes
 * Scantropy implemented as a package (PR #6)
 * Added AnnData support (PR #8)
-* `worfklows.py` module allow to run end-to-end scantropy pipeline on AnnData objects with few user-facing commands (PR #12)
+* `workflows.py` module allow to run end-to-end scantropy pipeline on AnnData objects with few user-facing commands (PR #12)
 * Implemented scantropy modules/metamodules in `modules.py` (PR#18)
 
 ## Minor Changes
