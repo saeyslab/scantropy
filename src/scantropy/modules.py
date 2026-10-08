@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 import scipy as sp
 from scipy.cluster.hierarchy import fcluster, linkage
-from scipy.spatial.distance import squareform
+from scipy.spatial.distance import pdist, squareform
 from scipy.stats import rankdata
 
 from .plotting import plot_metamodules, plot_modules
@@ -94,10 +94,12 @@ def get_modules(adata: anndata.AnnData,
         sub = adata[labels == str(group), genes]
         sim = spearman(sub.X if layer is None else sub.layers[layer])  # similarity matrix
 
-        # sim holds the raw correlations: the feature × feature Spearman ρ matrix. The profiles are its rows.
-        # When linkage gets a 2-D array, it reads each row as one observation and runs pdist(sim, 'correlation') itself.
-        # That gives the distance between two features as 1 − Pearson(row i, row j), which is the profile distance.
-        Z = linkage(sim, method='average', metric='correlation')  # profile distance
+        # sim[i, j] is the Spearman ρ of features i, j; row sim[i, :] is i's profile.
+        # Profile distance d(i, j) = 1 - Pearson(sim[i], sim[j]): 0 alike, 2 opposite.
+        # NaN only for an all-1s profile (correlates perfectly with all): set d = 0.
+        profile_dist = pdist(sim, metric='correlation')
+        profile_dist = np.nan_to_num(profile_dist, nan=0.0)
+        Z = linkage(profile_dist, method='average')
         cut = (custom_dist or {}).get(str(group), max_dist)
         clusters = fcluster(Z, cut, criterion='distance')
         ids, sizes = np.unique(clusters, return_counts=True)
