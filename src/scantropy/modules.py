@@ -80,8 +80,9 @@ def get_modules(adata: anndata.AnnData,
     module. Anticorrelated features have opposite profiles, so the two poles of an
     anisotropic dimension end up in separate modules.
     """
-    info = adata.uns['scantropy']['info']
-    labels = adata.obs[info['groupby']].astype(str).to_numpy()
+    raw = adata.uns['scantropy']['raw_correlations']  # the groupby and data_full the correlations used
+    labels = adata.obs[raw['groupby']].astype(str).to_numpy()
+    layer = raw.get('data_full')  # None means adata.X
 
     modules = {}
     for group, genes in adata.uns['scantropy']['correlations'].items():
@@ -91,7 +92,7 @@ def get_modules(adata: anndata.AnnData,
             continue
 
         sub = adata[labels == str(group), genes]
-        sim = spearman(sub.X if info['data_full'] is None else sub.layers[info['data_full']]) #similarity matrix
+        sim = spearman(sub.X if layer is None else sub.layers[layer])  # similarity matrix
 
         # sim holds the raw correlations: the feature × feature Spearman ρ matrix. The profiles are its rows.
         # When linkage gets a 2-D array, it reads each row as one observation and runs pdist(sim, 'correlation') itself.

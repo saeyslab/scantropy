@@ -200,6 +200,13 @@ def _outline_blocks(grid: ClusterGrid, blocks: dict[str, list[str]]) -> None:
                              name, fontsize=7, va='center', ha='left' if right else 'right',
                              bbox=dict(fc='white', ec='none', pad=0.6, alpha=0.85))
 
+def _draw_cut(ax: plt.Axes, max_dist: float) -> None:
+    """Draw the height at which the tree was cut on a row dendrogram, whose x axis holds the merge
+    heights. seaborn ends that axis just past the highest merge, so it is widened to show a cut above it."""
+    ax.axvline(max_dist, color='#0b0b0b', ls='--', lw=0.8)
+    left, right = ax.get_xlim()  # inverted: the highest merge is on the left
+    ax.set_xlim(max(left, 1.05 * max_dist), right)
+
 def plot_modules(sim: pd.DataFrame,
                  Z: np.ndarray,
                  modules: dict[str, list[str]],
@@ -248,7 +255,7 @@ def plot_modules(sim: pd.DataFrame,
 
     # The row dendrogram has the merge heights on its x axis, so the cut is a vertical line there.
     if max_dist is not None:
-        grid.ax_row_dendrogram.axvline(max_dist, color='#0b0b0b', ls='--', lw=0.8)
+        _draw_cut(grid.ax_row_dendrogram, max_dist)
 
     # The matrix is symmetric, so the column dendrogram repeats the row one: its space holds
     # the legend instead.
@@ -310,7 +317,7 @@ def plot_metamodules(sim: pd.DataFrame,
 
     # The row dendrogram has the merge heights on its x axis, so the cut is a vertical line there.
     if max_dist is not None:
-        grid.ax_row_dendrogram.axvline(max_dist, color='#0b0b0b', ls='--', lw=0.8)
+        _draw_cut(grid.ax_row_dendrogram, max_dist)
 
     # The matrix is symmetric, so the column dendrogram repeats the row one: its space holds
     # the legend instead.

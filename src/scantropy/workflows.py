@@ -105,17 +105,12 @@ def run_scantropy(adata: anndata.AnnData,
         Results are stored in ``adata``: per-observation scores in
         ``.obs['anisotropy_score']``, group results in
         ``.uns['scantropy']['group_anisotropy']`` and, when ``feat_associations`` is
-        True, the correlations in ``.uns['scantropy']['raw_correlations']``. The arguments
-        of the run are kept in ``.uns['scantropy']['info']`` for downstream functions.
+        True, the correlations in ``.uns['scantropy']['raw_correlations']``, together with
+        the ``groupby`` and ``data_full`` they were computed with.
     """
 
     if skip_multiresolution == True and groupby is None:
         raise ValueError("Either `skip_multiresolution` must be False, or `groupby` must be specified.")
-
-    # Every argument, so downstream functions such as `get_modules` know how the data was processed.
-    info = {key: value for key, value in locals().items() if key != 'adata'}
-    info['figsize'] = list(figsize)  # tuples cannot be written to .h5ad
-    adata.uns.setdefault('scantropy', {})['info'] = info
 
     if skip_multiresolution:
         warnings.warn("Skipping multi-resolution analysis, running only group level analysis.")
@@ -154,7 +149,7 @@ def run_scantropy(adata: anndata.AnnData,
         else:
             mask = mask_var
 
-        adata.uns['scantropy']['raw_correlations'] = pearson_corr_coeff(
+        raw = pearson_corr_coeff(
             data_reduced=adata.obsm[pca_key],
             data_full=adata.layers[data_full] if data_full is not None else adata.X,
             groupby=adata.obs[groupby].to_numpy(),
@@ -164,6 +159,8 @@ def run_scantropy(adata: anndata.AnnData,
             min_nonzero_frac=min_nonzero_frac,
             min_std=min_std,
         )
+        raw.update(groupby=groupby, data_full=data_full)  # so `get_modules` reads the same cells and matrix
+        adata.uns['scantropy']['raw_correlations'] = raw
 
     return None
 
@@ -237,7 +234,7 @@ def compute_modules(adata: anndata.AnnData,
     n : int, default 20
         Number of most strongly correlated features (by absolute correlation) to keep
         per anisotropic dimension, before the threshold is applied.
-    threshold : float, default 0.4
+    threshold : float, default 0.3
         Minimum absolute correlation a feature has to reach in a dimension to be kept for
         that anisotropic dimension. Fewer than `n` features are kept from a dimension when not that many
         clear the threshold, and a group whose dimensions hold nothing above it maps to an
@@ -290,25 +287,27 @@ def compute_metamodules(adata: anndata.AnnData,
     adata : anndata.AnnData
         The AnnData object containing the modules.
     max_dist : float, default 0.9
-        When creating metamodules, the height at which the tree is cut, in units of 1 - the correlation between profiles: the
-        profiles of a metamodule's features correlate above 1 - max_dist on average. Lower it for
-        more, tighter metamodules. Ranges from 0, where only features with identical profiles
-        merge, to 2, from which all of a group's features fall in a single cluster.
+        Height at which the tree of modules is cut, in units of 1 - Jaccard: the modules of a
+        metamodule have a Jaccard index above 1 - max_dist on average. Ranges from 0, where only
+        modules with identical genes merge, to 1, from which all modules fall in a single cluster.
+        Raise it to merge more modules, lower it to split them.
+        As the default parameter might not
+        always be optimal, we recommend to check and eventually fine-tune it by setting ``plot=True``.
     min_frac : float, default 0.5
-        The minimum fraction of groups that must share a feature for it to be included in a metamodule.
+        Minimum fraction of a metamodule's modules a gene has to be in to be kept, and at least two
+        of them.
     min_size : int, default 3
-        When creating metamodules, the minimum number of features for a cluster to be kept as a metamodule.
+        Minimum number of genes for a metamodule to be kept.
     plot : bool, default False
-        Whether to draw the clustered heatmap of each group, see `plot_modules`.
+        Whether to draw the clustered heatmap of the modules, see `plot_metamodules`.
     verbose : bool, default False
-        Whether the output table holds all its columns, or only 'name', 'genes' and 'group'.
-        
+        Whether ``metamodules_info`` holds all its columns, or only 'name', 'genes' and 'group'.
 
     Returns
     -------
     None
         Metamodules are stored in ``adata.uns['scantropy']['metamodules']`` and a pandas DataFrame
-         with information about the metamodules is stored in ``adata.uns['scantropy']['metamodules_info']``.
+        describing them, one row per metamodule, in ``adata.uns['scantropy']['metamodules_info']``.
     """
 
     if 'scantropy' not in adata.uns or 'modules' not in adata.uns['scantropy']:
@@ -322,6 +321,8 @@ def compute_metamodules(adata: anndata.AnnData,
                                              verbose=verbose)
 
     adata.uns['scantropy']['metamodules'] = metamodules
-    adata.uns['scantropy']['metamodules_info'] = table
+    # anndata cannot write list cells, so the stored table joins them; the lists are in 'metamodules'.
+    lists = [col for col in ('genes', 'group', 'group_info') if col in table]
+    adata.uns['scantropy']['metamodules_info'] = table.assign(**{col: table[col].map(', '.join) for col in lists})
 
     return None
