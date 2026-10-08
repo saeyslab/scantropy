@@ -1,4 +1,7 @@
-"""Co-expression gene modules among the features `top_corr` selects for each group."""
+"""Co-expression gene modules among the features `top_corr` selects for each group, and the
+metamodules they form across groups."""
+
+from collections import Counter
 
 import anndata
 import matplotlib.pyplot as plt
@@ -6,9 +9,10 @@ import numpy as np
 import pandas as pd
 import scipy as sp
 from scipy.cluster.hierarchy import fcluster, linkage
+from scipy.spatial.distance import squareform
 from scipy.stats import rankdata
 
-from .plotting import plot_modules
+from .plotting import plot_metamodules, plot_modules
 
 
 def spearman(X: np.ndarray | sp.sparse.spmatrix) -> np.ndarray:
@@ -87,13 +91,14 @@ def get_modules(adata: anndata.AnnData,
             continue
 
         sub = adata[labels == str(group), genes]
-        sim = spearman(sub.X if info['data_full'] is None else sub.layers[info['data_full']])
+        sim = spearman(sub.X if info['data_full'] is None else sub.layers[info['data_full']]) #similarity matrix
 
         # sim holds the raw correlations: the feature × feature Spearman ρ matrix. The profiles are its rows.
         # When linkage gets a 2-D array, it reads each row as one observation and runs pdist(sim, 'correlation') itself.
         # That gives the distance between two features as 1 − Pearson(row i, row j), which is the profile distance.
         Z = linkage(sim, method='average', metric='correlation')  # profile distance
-        clusters = fcluster(Z, (custom_dist or {}).get(str(group), max_dist), criterion='distance')
+        cut = (custom_dist or {}).get(str(group), max_dist)
+        clusters = fcluster(Z, cut, criterion='distance')
         ids, sizes = np.unique(clusters, return_counts=True)
         keep = sizes >= min_size
         for k, cid in enumerate(ids[keep][np.argsort(-sizes[keep], kind='stable')], start=1):
@@ -103,7 +108,121 @@ def get_modules(adata: anndata.AnnData,
 
         if plot:
             plot_modules(pd.DataFrame(sim, index=genes, columns=genes), Z, modules[group],
-                         title=str(group))
+                         max_dist=cut, title=str(group))
             plt.show()
 
     return modules
+
+
+def get_metamodules(modules: dict[str, dict[str, list[str]]],
+                    max_dist: float = 0.9,
+                    min_frac: float = 0.5,
+                    min_size: int = 3,
+                    plot: bool = False,
+                    verbose: bool = False,
+                    ) -> tuple[dict[str, dict[str, list[str]]], pd.DataFrame]:
+    """Cluster the modules of all groups into metamodules: gene programs that recur across groups.
+
+    Two modules are similar when they share genes: their Jaccard index, the number of genes they
+    share over the number of genes in either, gives a module x module similarity. The modules are
+    clustered hierarchically, average linkage, on 1 - Jaccard, and the tree is cut at `max_dist`.
+    Each cluster of at least two modules is a metamodule, made of the genes its modules share. A
+    gene can belong to several metamodules.
+
+    Parameters
+    ----------
+    modules : dict[str, dict[str, list[str]]]
+        Output of `get_modules`, as stored in ``.uns['scantropy']['modules']``:
+        group -> {'module_1': [genes], 'module_2': [genes], ...}.
+    max_dist : float, default 0.9
+        Height at which the tree is cut, in units of 1 - Jaccard: the modules of a metamodule have
+        a Jaccard index above 1 - max_dist on average. The default is loose because modules differ
+        a lot in size, and a small module nested in a large one has a small Jaccard index. Raise it
+        to merge more modules, lower it to split them; `plot` draws the cut on the tree.
+    min_frac : float, default 0.5
+        Minimum fraction of a metamodule's modules a gene has to be in to be kept, and at least two
+        of them. Without it, a metamodule of many modules would keep genes that only two of them
+        share.
+    min_size : int, default 3
+        Minimum number of genes for a metamodule to be kept.
+    plot : bool, default False
+        Whether to draw the clustered heatmap of the modules, see `plot_metamodules`.
+    verbose : bool, default False
+        Whether the table holds all its columns, or only 'name', 'genes' and 'group'.
+
+    Returns
+    -------
+    dict[str, dict[str, list[str]]]
+        'meta_1', 'meta_2', ... -> {'genes': genes, 'groups': groups}. Metamodules are numbered by
+        the number of groups they span, then by their number of genes, so the programs shared by
+        most groups come first. Genes are ordered by the number of modules they are in, most shared
+        first; groups are the table's 'group' column.
+    pd.DataFrame
+        One row per metamodule: 'name', its key in the dict; 'n_genes'; 'n_groups'; 'genes';
+        'group', the groups whose modules built it; and 'group_info', those modules as
+        'group (module_k)'. Only 'name', 'genes' and 'group' unless `verbose`.
+
+    Notes
+    -----
+    Unlike the genes in `get_modules`, the modules are clustered on their similarity itself, not
+    on their profiles. A Jaccard index is an exact count of shared genes, with no noise for the
+    profiles to pool, and most modules share no gene at all.
+
+    Examples
+    --------
+    Three modules A, B and C, with Jaccard(A, B) = 0.6, Jaccard(A, C) = 0.4 and
+    Jaccard(B, C) = 0, are at distances 0.4, 0.6 and 1.0. A and B are closest, so they merge
+    first, at 0.4. The distance from {A, B} to C is then the mean of 0.6 and 1.0, so C joins at
+    0.8. With max_dist=0.7 the tree is cut between the two merges: {A, B} is a metamodule and C,
+    alone, is dropped. With max_dist=0.9 all three form one. Set plot=True to see the tree and the cut
+    to fine-tune max_dist. 
+
+    >>> meta, table = get_metamodules(adata.uns['scantropy']['modules'], plot=True)
+    """
+    labels, groups, gene_lists = [], [], []
+    for group, group_modules in modules.items():
+        for name, genes in group_modules.items():
+            labels.append(f'{group} ({name})')
+            groups.append(str(group))
+            gene_lists.append([str(gene) for gene in genes])  # read back from .h5ad as np.str_
+
+    columns = ['name', 'n_genes', 'n_groups', 'genes', 'group', 'group_info']
+    if len(gene_lists) < 2:  # nothing to compare
+        return {}, pd.DataFrame(columns=columns if verbose else ['name', 'genes', 'group'])
+
+    # Jaccard index of every pair of modules: genes in both over genes in either.
+    sets = [set(genes) for genes in gene_lists]
+    sizes = np.array([len(genes) for genes in sets])
+    shared = np.array([[len(a & b) for b in sets] for a in sets])
+    sim = shared / (sizes[:, None] + sizes[None, :] - shared)
+
+    # squareform hands linkage the distances as a flat list of pairs, which it uses as they are.
+    # Given the square matrix instead, linkage would read each row as a profile, as in get_modules.
+    dist = squareform(1 - sim, checks=False)                # module distances, each pair listed once
+    Z = linkage(dist, method='average')                     # tree: closest modules merged first
+    clusters = fcluster(Z, max_dist, criterion='distance')  # cut the tree at max_dist, one label per module
+
+    found = []
+    for cid in np.unique(clusters):
+        idx = np.flatnonzero(clusters == cid)
+        if len(idx) < 2:  # a lone module shares no gene
+            continue
+        # Most shared genes first; ties keep the hub order of the first module they are in.
+        counts = Counter(gene for i in idx for gene in gene_lists[i])
+        genes = [gene for gene, n in counts.most_common() if n >= 2 and n / len(idx) >= min_frac]
+        if len(genes) >= min_size:
+            found.append((genes, sorted({groups[i] for i in idx}), [labels[i] for i in idx]))
+
+    found.sort(key=lambda meta: (-len(meta[1]), -len(meta[0])))  # shared by most groups first
+    table = pd.DataFrame([{'name': f'meta_{k}', 'n_genes': len(genes), 'n_groups': len(group),
+                           'genes': genes, 'group': group, 'group_info': group_info}
+                          for k, (genes, group, group_info) in enumerate(found, start=1)],
+                         columns=columns)
+
+    if plot:
+        plot_metamodules(pd.DataFrame(sim, index=labels, columns=labels), Z, table, max_dist=max_dist)
+        plt.show()
+
+    metamodules = {name: {'genes': genes, 'groups': group}
+                   for name, genes, group in zip(table['name'], table['genes'], table['group'])}
+    return metamodules, table if verbose else table[['name', 'genes', 'group']]

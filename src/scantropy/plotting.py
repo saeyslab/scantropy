@@ -12,11 +12,14 @@ import pandas as pd
 import numpy as np
 
 # Eight categorical hues in fixed order for the modules, gray for the genes left out of any
-# module, and a blue <-> red diverging map around a gray midpoint for the correlations.
+# module, a blue <-> red diverging map around a gray midpoint for the correlations, and its
+# gray -> blue half for the similarities that cannot be negative.
 MODULE_COLORS = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#4a3aa7', '#e34948']
 UNASSIGNED_COLOR = '#e1e0d9'
 DIVERGING = LinearSegmentedColormap.from_list(
     'scantropy_diverging', ['#104281', '#2a78d6', '#f0efec', '#e34948', '#8f1d1d'])
+SEQUENTIAL = LinearSegmentedColormap.from_list(
+    'scantropy_sequential', ['#f0efec', '#2a78d6', '#104281'])
 
 def anisotropy_heatmap(Es_dict: dict[str, np.ndarray],
                        rejected_dict: dict[str, np.ndarray],
@@ -178,11 +181,32 @@ def plot_gene_by_dim(corr_result: dict,
         plt.close(fig)
     return figures
 
+def _outline_blocks(grid: ClusterGrid, blocks: dict[str, list[str]]) -> None:
+    """Outline each block of a clustered heatmap on the diagonal and write its name next to it.
+
+    A block is a cluster cut from the dendrogram, so its members are adjacent in the heatmap. The
+    name sits right of the block's top edge, or left of its bottom edge when the block ends too
+    close to the right side of the heatmap for the name to fit.
+    """
+    order = grid.data2d.index  # rows in the order of the heatmap
+    for name, members in blocks.items():
+        pos = np.flatnonzero(order.isin(members))
+        start, size = pos[0], len(pos)
+        grid.ax_heatmap.add_patch(Rectangle((start, start), size, size, fill=False,
+                                            ec='#0b0b0b', lw=0.8))
+        right = (start + size) / len(order) < 0.9
+        grid.ax_heatmap.text(start + size + 0.5 if right else start - 0.5,
+                             start + 0.5 if right else start + size - 0.5,
+                             name, fontsize=7, va='center', ha='left' if right else 'right',
+                             bbox=dict(fc='white', ec='none', pad=0.6, alpha=0.85))
+
 def plot_modules(sim: pd.DataFrame,
                  Z: np.ndarray,
                  modules: dict[str, list[str]],
+                 max_dist: float | None = None,
                  title: str | None = None) -> ClusterGrid:
-    """Clustered heatmap of a group's gene x gene similarity, genes coloured by module.
+    """Clustered heatmap of a group's gene x gene similarity, genes coloured by module and each
+    module outlined and named on the diagonal.
 
     Parameters
     ----------
@@ -192,6 +216,8 @@ def plot_modules(sim: pd.DataFrame,
         Linkage of the genes, as returned by `scipy.cluster.hierarchy.linkage`.
     modules : dict[str, list[str]]
         One group's entry of `get_modules`: 'module_k' -> genes, hub genes first.
+    max_dist : float, optional
+        Height at which the tree was cut, drawn as a dashed line on the dendrogram.
     title : str, optional
         Title of the figure, typically the group name.
 
@@ -202,9 +228,10 @@ def plot_modules(sim: pd.DataFrame,
 
     Notes
     -----
-    Modules past the eighth are drawn in gray, like the genes in no module. The colour scale
-    is set by the 99th percentile of the absolute off-diagonal similarities rather than by
-    +-1, because the correlations between genes of single cells are mostly small.
+    Modules past the eighth are drawn in gray, like the genes in no module, but are still
+    outlined and named. The colour scale is set by the 99th percentile of the absolute
+    off-diagonal similarities rather than by +-1, because the correlations between genes of
+    single cells are mostly small.
     """
     color_of = {gene: color for color, genes in zip(MODULE_COLORS, modules.values()) for gene in genes}
     colors = pd.Series([color_of.get(gene, UNASSIGNED_COLOR) for gene in sim.index],
@@ -217,6 +244,11 @@ def plot_modules(sim: pd.DataFrame,
                           xticklabels=1, yticklabels=1, cbar_kws={'label': 'Spearman ρ'})
     grid.ax_heatmap.tick_params(length=0, labelsize=min(8, 500 / len(sim)))
     grid.ax_heatmap.set(xlabel='', ylabel='')
+    _outline_blocks(grid, modules)
+
+    # The row dendrogram has the merge heights on its x axis, so the cut is a vertical line there.
+    if max_dist is not None:
+        grid.ax_row_dendrogram.axvline(max_dist, color='#0b0b0b', ls='--', lw=0.8)
 
     # The matrix is symmetric, so the column dendrogram repeats the row one: its space holds
     # the legend instead.
@@ -225,6 +257,68 @@ def plot_modules(sim: pd.DataFrame,
     legend_ax.axis('off')
     handles = [Patch(color=color, label=f"{key} ({len(genes)}): {', '.join(genes[:3])}")
                for color, (key, genes) in zip(MODULE_COLORS, modules.items())]
+    legend_ax.legend(handles=handles, loc='center left', ncol=2, frameon=False, fontsize=7)
+    grid.figure.suptitle(title)
+    return grid
+
+def plot_metamodules(sim: pd.DataFrame,
+                     Z: np.ndarray,
+                     metamodules: pd.DataFrame,
+                     max_dist: float | None = None,
+                     title: str | None = None) -> ClusterGrid:
+    """Clustered heatmap of the module x module Jaccard index, modules coloured by metamodule and
+    each metamodule outlined and named on the diagonal.
+
+    Parameters
+    ----------
+    sim : pd.DataFrame
+        Module x module Jaccard index, indexed by 'group (module_k)' on both axes.
+    Z : np.ndarray
+        Linkage of the modules, as returned by `scipy.cluster.hierarchy.linkage`.
+    metamodules : pd.DataFrame
+        Table of `get_metamodules` with all its columns: one row per metamodule, with its 'name',
+        its 'genes' and, in 'group_info', the modules it was built from.
+    max_dist : float, optional
+        Height at which the tree was cut, drawn as a dashed line on the dendrogram.
+    title : str, optional
+        Title of the figure.
+
+    Returns
+    -------
+    ClusterGrid
+        The seaborn grid, which holds the figure.
+
+    Notes
+    -----
+    Metamodules past the eighth are drawn in gray, like the modules in no metamodule, but are
+    still outlined and named. The colour scale is set by the 99th percentile of the off-diagonal Jaccard
+    indices rather than by 1, because most modules share few genes.
+    """
+    color_of = {module: color for color, modules in zip(MODULE_COLORS, metamodules['group_info'])
+                for module in modules}
+    colors = pd.Series([color_of.get(module, UNASSIGNED_COLOR) for module in sim.index],
+                       index=sim.index, name='metamodule')
+    off_diag = sim.to_numpy()[~np.eye(len(sim), dtype=bool)]
+    vmax = max(np.quantile(off_diag, 0.99), 0.1)
+
+    grid = sns.clustermap(sim, row_linkage=Z, col_linkage=Z, row_colors=colors, col_colors=colors,
+                          cmap=SEQUENTIAL, vmin=0, vmax=vmax,
+                          xticklabels=1, yticklabels=1, cbar_kws={'label': 'Jaccard index'})
+    grid.ax_heatmap.tick_params(length=0, labelsize=min(8, 500 / len(sim)))
+    grid.ax_heatmap.set(xlabel='', ylabel='')
+    _outline_blocks(grid, dict(zip(metamodules['name'], metamodules['group_info'])))
+
+    # The row dendrogram has the merge heights on its x axis, so the cut is a vertical line there.
+    if max_dist is not None:
+        grid.ax_row_dendrogram.axvline(max_dist, color='#0b0b0b', ls='--', lw=0.8)
+
+    # The matrix is symmetric, so the column dendrogram repeats the row one: its space holds
+    # the legend instead.
+    legend_ax = grid.ax_col_dendrogram
+    legend_ax.clear()
+    legend_ax.axis('off')
+    handles = [Patch(color=color, label=f"{name} ({len(genes)}): {', '.join(genes[:3])}")
+               for color, name, genes in zip(MODULE_COLORS, metamodules['name'], metamodules['genes'])]
     legend_ax.legend(handles=handles, loc='center left', ncol=2, frameon=False, fontsize=7)
     grid.figure.suptitle(title)
     return grid

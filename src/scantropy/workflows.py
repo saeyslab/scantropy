@@ -6,10 +6,11 @@ import warnings
 
 import anndata
 import numpy as np
+import pandas as pd
 
 from .anisotropy import group_anisotropy, multiscale_anisotropy
 from .correlations import pearson_corr_coeff, top_corr
-from .modules import get_modules
+from .modules import get_modules, get_metamodules
 from .plotting import plot_gene_by_dim
 
 
@@ -256,7 +257,11 @@ def compute_modules(adata: anndata.AnnData,
             Whether to draw the clustered heatmap of each group, see `plot_modules`.
     Returns
     -------
-    None"""
+    None
+        Modules are stored in ``adata.uns['scantropy']['modules']``"""
+
+    if 'scantropy' not in adata.uns or 'raw_correlations' not in adata.uns['scantropy']:
+        raise ValueError("adata.uns['scantropy']['raw_correlations'] not found. Run `run_scantropy` with `feat_associations=True` first.")
 
     adata.uns['scantropy']['correlations'] = top_corr(adata.uns['scantropy']['raw_correlations'],
                                                       rejected_dict=adata.uns['scantropy']['group_anisotropy']['rejected_results'],
@@ -269,4 +274,54 @@ def compute_modules(adata: anndata.AnnData,
                                                     min_size=min_size,
                                                     plot=plot)
     
+    return None
+
+def compute_metamodules(adata: anndata.AnnData,
+                        max_dist: float = 0.9,
+                        min_frac: float = 0.5,
+                        min_size: int = 3,
+                        plot: bool = False,
+                        verbose: bool = False,
+                        ) -> None:
+    """Compute metamodules from the modules stored in ``adata.uns['scantropy']['modules']``. Requires that ``compute_modules`` has been run.
+
+    Parameters
+    ----------
+    adata : anndata.AnnData
+        The AnnData object containing the modules.
+    max_dist : float, default 0.9
+        When creating metamodules, the height at which the tree is cut, in units of 1 - the correlation between profiles: the
+        profiles of a metamodule's features correlate above 1 - max_dist on average. Lower it for
+        more, tighter metamodules. Ranges from 0, where only features with identical profiles
+        merge, to 2, from which all of a group's features fall in a single cluster.
+    min_frac : float, default 0.5
+        The minimum fraction of groups that must share a feature for it to be included in a metamodule.
+    min_size : int, default 3
+        When creating metamodules, the minimum number of features for a cluster to be kept as a metamodule.
+    plot : bool, default False
+        Whether to draw the clustered heatmap of each group, see `plot_modules`.
+    verbose : bool, default False
+        Whether the output table holds all its columns, or only 'name', 'genes' and 'group'.
+        
+
+    Returns
+    -------
+    None
+        Metamodules are stored in ``adata.uns['scantropy']['metamodules']`` and a pandas DataFrame
+         with information about the metamodules is stored in ``adata.uns['scantropy']['metamodules_info']``.
+    """
+
+    if 'scantropy' not in adata.uns or 'modules' not in adata.uns['scantropy']:
+        raise ValueError("adata.uns['scantropy']['modules'] not found. Run `compute_modules` first.")
+
+    metamodules, table = get_metamodules(adata.uns['scantropy']['modules'],
+                                            max_dist=max_dist,
+                                             min_frac=min_frac,
+                                             min_size=min_size,
+                                             plot=plot,
+                                             verbose=verbose)
+
+    adata.uns['scantropy']['metamodules'] = metamodules
+    adata.uns['scantropy']['metamodules_info'] = table
+
     return None
