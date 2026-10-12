@@ -19,7 +19,7 @@ def run_scantropy(adata: anndata.AnnData,
                   feat_associations: bool = True,
                   alpha: float = 0.01,
                   pca_key: str = "X_pca",
-                  skip_multiresolution: bool = False,
+                  quantify_anisotropy: bool = False,
                   resolution_min: float = 1,
                   resolution_max: float = 3,
                   resolution_levels: int = 5,
@@ -53,9 +53,10 @@ def run_scantropy(adata: anndata.AnnData,
     pca_key : str, optional
         Key in ``.obsm`` where the PCA representation is stored. Default is 'X_pca'.
         Must match the representation the neighbors graph was built on.
-    skip_multiresolution : bool, optional
-        Whether to skip the multi-resolution analysis. If True, ``groupby`` must be specified; the ``resolution_min``, ``resolution_max`` and ``resolution_levels``
-        parameters are ignored, ``return_details`` has no effect, and ``adata.obs['anisotropy_score']`` is not written.    resolution_min : float, optional
+    quantify_anisotropy : bool, optional
+        Whether to perform the multi-resolution anisotropy analysis. If False, ``groupby`` must be specified; the ``resolution_min``, ``resolution_max`` and ``resolution_levels``
+        parameters are ignored, ``return_details`` has no effect, and ``adata.obs['anisotropy_score']`` is not written.    
+    resolution_min : float, optional
         Minimum resolution parameter for leiden clustering. Default is 1. 
     resolution_max : float, optional
         Maximum resolution parameter for leiden clustering. Default is 3. 
@@ -109,11 +110,11 @@ def run_scantropy(adata: anndata.AnnData,
         the ``groupby`` and ``data_full`` they were computed with.
     """
 
-    if skip_multiresolution == True and groupby is None:
-        raise ValueError("Either `skip_multiresolution` must be False, or `groupby` must be specified.")
+    if quantify_anisotropy == False and groupby is None:
+        raise ValueError("Either `quantify_anisotropy` must be True, or `groupby` must be specified.")
 
-    if skip_multiresolution:
-        warnings.warn("Skipping multi-resolution analysis, running only group level analysis.")
+    if not quantify_anisotropy:
+        warnings.warn("Skipping multi-resolution analysis, running only group-level analysis.")
     else:
         multiscale_anisotropy(adata,
                     alpha=alpha,
