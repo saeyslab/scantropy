@@ -115,11 +115,7 @@ def pearson_corr_coeff(data_reduced: np.ndarray,
     else:
         data_min = np.min(data_full)
     if data_min < 0:
-        warnings.warn("data_full holds negative values, so it looks centered or scaled. The "
-                      "correlations are unaffected, but the zeros that min_nonzero_obs and "
-                      "min_nonzero_frac count are gone and min_std is no longer on the scale of "
-                      "the data, so the QC will filter almost nothing. Pass the log-normalised, unscaled "
-                      "matrix to avoid this warning.")
+        warnings.warn("data_full holds negative values, so it looks centered or scaled. The correlations are unaffected, but the zeros that min_nonzero_obs and min_nonzero_frac count are gone and min_std is no longer on the scale of the data, so the QC will filter almost nothing. Pass the log-normalised, unscaled matrix to avoid this warning.")
 
     correlations = {}
 

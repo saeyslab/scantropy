@@ -94,11 +94,11 @@ def get_modules(adata: anndata.AnnData,
         sub = adata[labels == str(group), genes]
         sim = spearman(sub.X if layer is None else sub.layers[layer])  # similarity matrix
 
-        # sim[i, j] is the Spearman ρ of features i, j; row sim[i, :] is i's profile.
+        # sim holds the raw correlations: the feature × feature Spearman ρ matrix. The profiles are its rows.
+        # sim[i, j] = Spearman ρ of features i, j; sim[i, :] = i's profile.
         # Profile distance d(i, j) = 1 - Pearson(sim[i], sim[j]): 0 alike, 2 opposite.
-        # NaN only for an all-1s profile (correlates perfectly with all): set d = 0.
         profile_dist = pdist(sim, metric='correlation')
-        profile_dist = np.nan_to_num(profile_dist, nan=0.0)
+        profile_dist = np.nan_to_num(profile_dist, nan=0.0) # edge case: NaN only for an all-1s profile (correlates perfectly with all): set d = 0.
         Z = linkage(profile_dist, method='average')
         cut = (custom_dist or {}).get(str(group), max_dist)
         clusters = fcluster(Z, cut, criterion='distance')

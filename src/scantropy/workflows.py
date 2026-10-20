@@ -113,18 +113,18 @@ def run_scantropy(adata: anndata.AnnData,
     if quantify_anisotropy == False and groupby is None:
         raise ValueError("Either `quantify_anisotropy` must be True, or `groupby` must be specified.")
 
-    if not quantify_anisotropy:
-        warnings.warn("Skipping multi-resolution analysis, running only group-level analysis.")
-    else:
+    if quantify_anisotropy == True:
         multiscale_anisotropy(adata,
-                    alpha=alpha,
-                    resolution_min=resolution_min,
-                    resolution_max=resolution_max,
-                    resolution_levels=resolution_levels,
-                    pca_key=pca_key,
-                    neighbors_key=neighbors_key,
-                    key_added=key_added,
-                    return_details=return_details)
+                            alpha=alpha,
+                            resolution_min=resolution_min,
+                            resolution_max=resolution_max,
+                            resolution_levels=resolution_levels,
+                            pca_key=pca_key,
+                            neighbors_key=neighbors_key,
+                            key_added=key_added,
+                            return_details=return_details)
+    else:
+        print("Skipping multi-resolution analysis, running only group-level analysis.")
 
     if groupby is None:
         warnings.warn("groups not specified, running only multi resolution analysis")
@@ -141,7 +141,7 @@ def run_scantropy(adata: anndata.AnnData,
     if feat_associations:
         if data_full is None:
             warnings.warn("Using adata.X to compute correlations. A log-normalised & unscaled matrix is expected, matching the representation the PCA was computed from: scaled data leaves the correlations unchanged but makes the sparsity and variance QC inert." \
-            "Set the `data_full` parameter to a `.layers` key to pick a different representation or ensure that `adata.X` is a log-normalised & unscaled matrix.")
+            " Set the `data_full` parameter to a `.layers` key to pick a different representation or ensure that `adata.X` is a log-normalised & unscaled matrix.")
         if isinstance(mask_var, str):
             if mask_var not in adata.var.columns:
                 raise ValueError(f"mask_var {mask_var!r} is not a column of adata.var. "
