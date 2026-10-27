@@ -213,7 +213,8 @@ def _draw_cut(ax: plt.Axes, max_dist: float) -> None:
     left, right = ax.get_xlim()  # inverted: the highest merge is on the left
     ax.set_xlim(max(left, 1.05 * max_dist), right)
 
-def _clustermap_layout(labels: pd.Index) -> tuple[dict, dict]:
+def _clustermap_layout(labels: pd.Index,
+                       figsize: tuple[float, float] | None = None) -> tuple[dict, dict]:
     """Keyword arguments of `sns.clustermap` and rc parameters that size a clustered heatmap by its
     number of rows, so that each gets CELL inches and a label that fills most of it.
 
@@ -222,20 +223,25 @@ def _clustermap_layout(labels: pd.Index) -> tuple[dict, dict]:
     figure, so they are converted here from fixed sizes in inches, or they would grow along with
     the heatmap. seaborn makes room for the labels within `clustermap` itself, so the rc parameters,
     which set their size, have to be in place by then: use them as `with plt.rc_context(rc):`
-    around the call.
+    around the call. `figsize`, if given, is the (width, height) of the heatmap in inches, in place
+    of CELL per row, and the labels shrink to fit it.
     """
     n = len(labels)
     side = float(np.clip(CELL * n, MIN_SIDE, MAX_SIDE))
-    labelsize = min(8, 0.8 * 72 * side / n)  # a label fills 80% of its row
-    grid_side = BAND + STRIP + side
+    width, height = figsize or (side, side)
+    labelsize = min(8, 0.8 * 72 * min(width, height) / n)  # a label fills 80% of its row
+    grid_w, grid_h = BAND + STRIP + width, BAND + STRIP + height
     # Room for the labels right of and below the heatmap: a character is about 0.009 in wide per
     # point of font size, as in plot_gene_by_dim.
-    fig_side = grid_side + 0.009 * labelsize * max(len(str(label)) for label in labels)
-    # The ratios are of the grid of axes, which leaves out the room for the labels. cbar_pos is of
-    # the figure, and puts the colorbar in the empty corner left of the legend.
-    size = dict(figsize=(fig_side, fig_side),
-                dendrogram_ratio=BAND / grid_side, colors_ratio=STRIP / grid_side,
-                cbar_pos=(0.2 / fig_side, 1 - 1.4 / fig_side, 0.15 / fig_side, 1.2 / fig_side))
+    room = 0.009 * labelsize * max(len(str(label)) for label in labels)
+    fig_w, fig_h = grid_w + room, grid_h + room
+    # The ratios are of the grid of axes, which leaves out the room for the labels, as (row, col):
+    # the row dendrogram takes width, the col one height. cbar_pos is of the figure, and puts the
+    # colorbar in the empty corner left of the legend.
+    size = dict(figsize=(fig_w, fig_h),
+                dendrogram_ratio=(BAND / grid_w, BAND / grid_h),
+                colors_ratio=(STRIP / grid_w, STRIP / grid_h),
+                cbar_pos=(0.2 / fig_w, 1 - 1.4 / fig_h, 0.15 / fig_w, 1.2 / fig_h))
     rc = {'figure.dpi': 200, 'xtick.labelsize': labelsize, 'ytick.labelsize': labelsize}
     return size, rc
 
@@ -243,7 +249,8 @@ def plot_modules(sim: pd.DataFrame,
                  Z: np.ndarray,
                  modules: dict[str, list[str]],
                  max_dist: float | None = None,
-                 title: str | None = None) -> ClusterGrid:
+                 title: str | None = None,
+                 figsize: tuple[float, float] | None = None) -> ClusterGrid:
     """Clustered heatmap of a group's gene x gene similarity, genes coloured by module and each
     module outlined and named on the diagonal.
 
@@ -259,6 +266,10 @@ def plot_modules(sim: pd.DataFrame,
         Height at which the tree was cut, drawn as a dashed line on the dendrogram.
     title : str, optional
         Title of the figure, typically the group name.
+    figsize : tuple[float, float], optional
+        Size in inches of the heatmap itself, not of the whole figure: the dendrogram, the legend
+        and the gene names are added around it, and the names shrink to fit. Defaults to 0.1 in
+        per gene, between 4 and 25 in a side.
 
     Returns
     -------
@@ -273,7 +284,7 @@ def plot_modules(sim: pd.DataFrame,
     single cells are mostly small.
 
     The figure grows with the genes, 0.1 in per row and column with the heatmap between 4 and
-    25 in a side, so that their names stay legible.
+    25 in a side, so that their names stay legible, unless `figsize` is given.
     """
     color_of = {gene: color for color, genes in zip(MODULE_COLORS, modules.values()) for gene in genes}
     colors = pd.Series([color_of.get(gene, UNASSIGNED_COLOR) for gene in sim.index],
@@ -281,7 +292,7 @@ def plot_modules(sim: pd.DataFrame,
     off_diag = np.abs(sim.to_numpy()[~np.eye(len(sim), dtype=bool)])
     vmax = max(np.quantile(off_diag, 0.99), 0.1)
 
-    size, rc = _clustermap_layout(sim.index)
+    size, rc = _clustermap_layout(sim.index, figsize)
     with plt.rc_context(rc):
         grid = sns.clustermap(sim, row_linkage=Z, col_linkage=Z, row_colors=colors, col_colors=colors,
                               cmap=DIVERGING, center=0, vmin=-vmax, vmax=vmax,
@@ -311,7 +322,8 @@ def plot_metamodules(sim: pd.DataFrame,
                      Z: np.ndarray,
                      metamodules: pd.DataFrame,
                      max_dist: float | None = None,
-                     title: str | None = None) -> ClusterGrid:
+                     title: str | None = None,
+                     figsize: tuple[float, float] | None = None) -> ClusterGrid:
     """Clustered heatmap of the module x module Jaccard index, modules coloured by metamodule and
     each metamodule outlined and named on the diagonal.
 
@@ -328,6 +340,10 @@ def plot_metamodules(sim: pd.DataFrame,
         Height at which the tree was cut, drawn as a dashed line on the dendrogram.
     title : str, optional
         Title of the figure.
+    figsize : tuple[float, float], optional
+        Size in inches of the heatmap itself, not of the whole figure: the dendrogram, the legend
+        and the module names are added around it, and the names shrink to fit. Defaults to 0.1 in
+        per module, between 4 and 25 in a side.
 
     Returns
     -------
@@ -341,7 +357,7 @@ def plot_metamodules(sim: pd.DataFrame,
     indices rather than by 1, because most modules share few genes.
 
     The figure grows with the modules, 0.1 in per row and column with the heatmap between 4 and
-    25 in a side, so that their names stay legible.
+    25 in a side, so that their names stay legible, unless `figsize` is given.
     """
     color_of = {module: color for color, modules in zip(MODULE_COLORS, metamodules['group_info'])
                 for module in modules}
@@ -350,7 +366,7 @@ def plot_metamodules(sim: pd.DataFrame,
     off_diag = sim.to_numpy()[~np.eye(len(sim), dtype=bool)]
     vmax = max(np.quantile(off_diag, 0.99), 0.1)
 
-    size, rc = _clustermap_layout(sim.index)
+    size, rc = _clustermap_layout(sim.index, figsize)
     with plt.rc_context(rc):
         grid = sns.clustermap(sim, row_linkage=Z, col_linkage=Z, row_colors=colors, col_colors=colors,
                               cmap=SEQUENTIAL, vmin=0, vmax=vmax,

@@ -34,7 +34,8 @@ def get_modules(adata: anndata.AnnData,
                 max_dist: float = 0.5,
                 custom_dist: dict[str, float] | None = None,
                 min_size: int = 5,
-                plot: bool = False,
+                plot: bool | str | list[str] = False,
+                figsize: tuple[float, float] | None = None,
                 ) -> dict[str, dict[str, list[str]]]:
     """Cluster the features `top_corr` selects for each group into co-expression modules.
 
@@ -61,8 +62,12 @@ def get_modules(adata: anndata.AnnData,
         control. Groups not listed are cut at `max_dist`.
     min_size : int, default 5
         Minimum number of features for a cluster to be kept as a module.
-    plot : bool, default False
-        Whether to draw the clustered heatmap of each group, see `plot_modules`.
+    plot : bool, str or list[str], default False
+        Groups whose clustered heatmap to draw, see `plot_modules`: 'all' (or True) for every
+        group, a list of group names for those only, False for none.
+    figsize : tuple[float, float], optional
+        Size in inches of the heatmap of each group, not of the whole figure, see `plot_modules`.
+        Only used when `plot` is set.
 
     Returns
     -------
@@ -84,11 +89,24 @@ def get_modules(adata: anndata.AnnData,
     labels = adata.obs[raw['groupby']].astype(str).to_numpy()
     layer = raw.get('data_full')  # None means adata.X
 
+    # The groups to plot, matched by name as in custom_dist.
+    groups = [str(group) for group in adata.uns['scantropy']['correlations']]
+    if isinstance(plot, str):
+        plot = groups if plot == 'all' else [plot]  # a single group, not its characters
+    elif isinstance(plot, bool):
+        plot = groups if plot else []
+    to_plot = {str(group) for group in plot}
+    unknown = to_plot.difference(groups)
+    if unknown:
+        raise ValueError(f"Unknown group(s) {sorted(unknown)} in `plot`. Available groups: {sorted(groups)}")
+
     modules = {}
     for group, genes in adata.uns['scantropy']['correlations'].items():
         genes = np.asarray(genes)
         modules[group] = {}
         if len(genes) < max(min_size, 2):  # too few genes for a single module
+            if str(group) in to_plot:
+                print(f"{group}: fewer than {max(min_size, 2)} features, nothing to plot")
             continue
 
         sub = adata[labels == str(group), genes]
@@ -109,9 +127,9 @@ def get_modules(adata: anndata.AnnData,
             hub = sim[np.ix_(idx, idx)].mean(axis=1)  # hub genes first
             modules[group][f'module_{k}'] = genes[idx[np.argsort(-hub, kind='stable')]].tolist()
 
-        if plot:
+        if str(group) in to_plot:
             plot_modules(pd.DataFrame(sim, index=genes, columns=genes), Z, modules[group],
-                         max_dist=cut, title=str(group))
+                         max_dist=cut, title=str(group), figsize=figsize)
             plt.show()
 
     return modules
@@ -122,6 +140,7 @@ def get_metamodules(modules: dict[str, dict[str, list[str]]],
                     min_frac: float = 0.5,
                     min_size: int = 3,
                     plot: bool = False,
+                    figsize: tuple[float, float] | None = None,
                     verbose: bool = False,
                     ) -> tuple[dict[str, dict[str, list[str]]], pd.DataFrame]:
     """Cluster the modules of all groups into metamodules: gene programs that recur across groups.
@@ -150,6 +169,9 @@ def get_metamodules(modules: dict[str, dict[str, list[str]]],
         Minimum number of genes for a metamodule to be kept.
     plot : bool, default False
         Whether to draw the clustered heatmap of the modules, see `plot_metamodules`.
+    figsize : tuple[float, float], optional
+        Size in inches of the heatmap, not of the whole figure, see `plot_metamodules`. Only used
+        when `plot` is True.
     verbose : bool, default False
         Whether the table holds all its columns, or only 'name', 'genes' and 'group'.
 
@@ -222,7 +244,8 @@ def get_metamodules(modules: dict[str, dict[str, list[str]]],
                          columns=columns)
 
     if plot:
-        plot_metamodules(pd.DataFrame(sim, index=labels, columns=labels), Z, table, max_dist=max_dist)
+        plot_metamodules(pd.DataFrame(sim, index=labels, columns=labels), Z, table, max_dist=max_dist,
+                         figsize=figsize)
         plt.show()
 
     metamodules = {name: {'genes': genes, 'groups': group}

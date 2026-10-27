@@ -225,7 +225,8 @@ def compute_modules(adata: anndata.AnnData,
                max_dist: float = 0.5,
                custom_dist: dict[str, float] | None = None,
                min_size: int = 5,
-               plot: bool = False) -> None:
+               plot: bool | str | list[str] = False,
+               figsize: tuple[float, float] | None = None) -> None:
     """Compute scantropy modules from the correlations stored in ``adata.uns['scantropy']['raw_correlations']``. Requires that ``run_scantropy`` has been run with ``feat_associations=True``.
 
     Parameters
@@ -251,8 +252,14 @@ def compute_modules(adata: anndata.AnnData,
         control. Groups not listed are cut at `max_dist`.
     min_size : int, default 5
         When creating modules, the minimum number of features for a cluster to be kept as a module.
-    plot : bool, default False
-            Whether to draw the clustered heatmap of each group, see `plot_modules`.
+    plot : bool, str or list[str], default False
+        Groups whose clustered heatmap to draw, see `plot_modules`: 'all' for every group, a list
+        of group names for those only, False for none. True is the same as 'all'.
+    figsize : tuple[float, float], optional
+        Size in inches of the heatmap of each group, not of the whole figure: the dendrogram, the
+        legend and the gene names are added around it, see `plot_modules`. Defaults to 0.1 in per
+        gene, between 4 and 25 in a side. Only used when `plot` is set.
+
     Returns
     -------
     None
@@ -270,7 +277,8 @@ def compute_modules(adata: anndata.AnnData,
                                                     max_dist=max_dist,
                                                     custom_dist=custom_dist,
                                                     min_size=min_size,
-                                                    plot=plot)
+                                                    plot=plot,
+                                                    figsize=figsize)
     
     return None
 
@@ -279,6 +287,7 @@ def compute_metamodules(adata: anndata.AnnData,
                         min_frac: float = 0.5,
                         min_size: int = 3,
                         plot: bool = False,
+                        figsize: tuple[float, float] | None = None,
                         verbose: bool = False,
                         ) -> None:
     """Compute metamodules from the modules stored in ``adata.uns['scantropy']['modules']``. Requires that ``compute_modules`` has been run.
@@ -301,6 +310,10 @@ def compute_metamodules(adata: anndata.AnnData,
         Minimum number of genes for a metamodule to be kept.
     plot : bool, default False
         Whether to draw the clustered heatmap of the modules, see `plot_metamodules`.
+    figsize : tuple[float, float], optional
+        Size in inches of the heatmap, not of the whole figure: the dendrogram, the legend and the
+        module names are added around it, see `plot_metamodules`. Defaults to 0.1 in per module,
+        between 4 and 25 in a side. Only used when `plot` is True.
     verbose : bool, default False
         Whether ``metamodules_info`` holds all its columns, or only 'name', 'genes' and 'group'.
 
@@ -319,6 +332,7 @@ def compute_metamodules(adata: anndata.AnnData,
                                              min_frac=min_frac,
                                              min_size=min_size,
                                              plot=plot,
+                                             figsize=figsize,
                                              verbose=verbose)
 
     adata.uns['scantropy']['metamodules'] = metamodules
