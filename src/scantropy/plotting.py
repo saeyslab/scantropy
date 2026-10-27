@@ -10,6 +10,8 @@ import seaborn as sns
 from seaborn.matrix import ClusterGrid
 import pandas as pd
 import numpy as np
+import scanpy as sc
+import anndata as ad
 
 # Eight categorical hues in fixed order for the modules, gray for the genes left out of any
 # module, a blue <-> red diverging map around a gray midpoint for the correlations, and its
@@ -391,3 +393,16 @@ def plot_metamodules(sim: pd.DataFrame,
     # A fixed distance from the top, so the title stays clear of the legend in a large figure.
     grid.figure.suptitle(title, y=1 - 0.15 / grid.figure.get_figheight(), va='top')
     return grid
+
+def plot_scored_modules(adata: ad.AnnData,
+                        keys: list[str],
+                        basis: str,
+                        ncols: int = 3,
+                        **kwargs) -> None:
+    """Plot module scores from ``.obs`` on an embedding, one panel per score, `ncols` per row.
+
+    Each panel is titled with its ``.obs`` key, 'group module_k'. Cells with a NaN score (the
+    other groups, when `score_modules` masks them) are drawn in grey. `kwargs` go to
+    `sc.pl.embedding`.
+    """
+    sc.pl.embedding(adata, basis=basis, color=keys, title=keys, ncols=ncols, **kwargs)
