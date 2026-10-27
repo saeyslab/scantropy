@@ -220,7 +220,7 @@ def plot_genes(adata: anndata.AnnData,
 ####################################################################
 
 def compute_modules(adata: anndata.AnnData,
-               n: int = 20,
+               n: int = 30,
                threshold: float = 0.3,
                max_dist: float = 0.5,
                custom_dist: dict[str, float] | None = None,
@@ -233,7 +233,7 @@ def compute_modules(adata: anndata.AnnData,
     ----------
     adata : anndata.AnnData
         AnnData object processed by scantropy via `run_scantropy` with `feat_associations=True`. See `run_scantropy` for details.
-    n : int, default 20
+    n : int, default 30
         Number of most strongly correlated features (by absolute correlation) to keep
         per anisotropic dimension, before the threshold is applied.
     threshold : float, default 0.3
