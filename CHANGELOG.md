@@ -22,8 +22,8 @@ Please describe changes for every Pull Request
 * Implemented correlations + plotting of correlated features (PR#12)
 * `mask_var` parameter restricts the feature correlations to a subset of `.var`, e.g. the highly variable genes (PR #16)
 * New plotting functions for modules and metamodules (PR #18)
-* `figsize` parameter for the module and metamodule heatmaps, and `compute_modules(plot=...)` takes 'all' or a list of groups to plot only those (PR 19#)
-* Implemented `score_modules` and `score_metamodules` (PR 19#)
+* `figsize` parameter for the module and metamodule heatmaps, and `compute_modules(plot=...)` takes 'all' or a list of groups to plot only those (PR #19)
+* Implemented `score_modules` and `score_metamodules` (PR #19)
 
 ## Bug fixes
 * `pearson_corr_coeff` returns a dict with keys 'correlations' and 'feature_names' instead of a tuple, which anndata cannot write: `adata.write_h5ad` failed on `.uns['scantropy']['raw_correlations']` (PR #17)
