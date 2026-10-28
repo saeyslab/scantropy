@@ -42,9 +42,9 @@ dependencies = [
     "anndata>=0.9",
     "igraph>=0.10.8",
     "leidenalg>=0.9",
-    "matplotlib>=3.6",  # layout= kwarg of plt.subplots
+    "matplotlib>=3.6",
     "seaborn>=0.13",
-    "scanpy>=1.10",  # sc.tl.leiden(flavor="igraph") in clustering.py
+    "scanpy>=1.11",
 ]
 
 [project.urls]
