@@ -115,11 +115,7 @@ def pearson_corr_coeff(data_reduced: np.ndarray,
     else:
         data_min = np.min(data_full)
     if data_min < 0:
-        warnings.warn("data_full holds negative values, so it looks centered or scaled. The "
-                      "correlations are unaffected, but the zeros that min_nonzero_obs and "
-                      "min_nonzero_frac count are gone and min_std is no longer on the scale of "
-                      "the data, so the QC will filter almost nothing. Pass the log-normalised, unscaled "
-                      "matrix to avoid this warning.")
+        warnings.warn("data_full holds negative values, so it looks centered or scaled. The correlations are unaffected, but the zeros that min_nonzero_obs and min_nonzero_frac count are gone and min_std is no longer on the scale of the data, so the QC will filter almost nothing. Pass the log-normalised, unscaled matrix to avoid this warning.")
 
     correlations = {}
 
@@ -168,7 +164,7 @@ def pearson_corr_coeff(data_reduced: np.ndarray,
         bad_features = (feat_std < min_std) | (n_nonzero < min_nonzero)
 
         # Mask to 0, do not drop the rows and do not use NaN. Dropping would give each group a different number of rows (the mask is per group) and break the row i <-> feature_names[i]
-        # Also, NaN would rank first, not last, in top_corr_by_dim's np.argsort(np.abs(...))[::-1], and would propagate through top_wcorr_tot's running np.maximum,
+        # Also, a 0 ranks last in top_corr and top_corr_by_dim and never clears their threshold, while NaN would propagate through any later sum or max.
         feat_dim_corr[bad_features, :] = 0
 
         if bad_features.all():
@@ -218,7 +214,7 @@ def top_corr_by_dim(corr_result: dict[str, typing.Any],
 
         for dim in np.flatnonzero(rejected_dict[group]):
             dim_corr = corr[:, dim]
-            top_idx = np.argsort(np.abs(dim_corr))[::-1][:n]
+            top_idx = np.argsort(-np.abs(dim_corr), kind='stable')[:n]  
             top_corr[group][int(dim)] = list(zip(feature_names[top_idx], dim_corr[top_idx]))
 
     return top_corr
@@ -265,7 +261,7 @@ def top_corr(corr_result: dict[str, typing.Any],
 
         for dim in np.flatnonzero(rejected_dict[group]):
             abs_corr = np.abs(corr[:, dim])
-            top_idx = np.argsort(abs_corr)[::-1][:n]
+            top_idx = np.argsort(-abs_corr, kind='stable')[:n]
             top_idx = top_idx[abs_corr[top_idx] >= threshold]
             top_corr[group].update(str(name) for name in feature_names[top_idx])
 

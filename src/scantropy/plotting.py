@@ -10,6 +10,8 @@ import seaborn as sns
 from seaborn.matrix import ClusterGrid
 import pandas as pd
 import numpy as np
+import scanpy as sc
+import anndata as ad
 
 # Eight categorical hues in fixed order for the modules, gray for the genes left out of any
 # module, a blue <-> red diverging map around a gray midpoint for the correlations, and its
@@ -20,6 +22,12 @@ DIVERGING = LinearSegmentedColormap.from_list(
     'scantropy_diverging', ['#104281', '#2a78d6', '#f0efec', '#e34948', '#8f1d1d'])
 SEQUENTIAL = LinearSegmentedColormap.from_list(
     'scantropy_sequential', ['#f0efec', '#2a78d6', '#104281'])
+
+# Sizes in inches of a clustered heatmap: each gene gets a CELL wide row and column, the heatmap
+# side is kept between MIN_SIDE and MAX_SIDE, and the frame around it, the dendrogram (or the
+# legend in its place) and the colour strip, stays the same however large the heatmap gets.
+CELL, MIN_SIDE, MAX_SIDE = 0.1, 4.0, 25.0
+BAND, STRIP = 1.5, 0.2
 
 def anisotropy_heatmap(Es_dict: dict[str, np.ndarray],
                        rejected_dict: dict[str, np.ndarray],
@@ -207,11 +215,44 @@ def _draw_cut(ax: plt.Axes, max_dist: float) -> None:
     left, right = ax.get_xlim()  # inverted: the highest merge is on the left
     ax.set_xlim(max(left, 1.05 * max_dist), right)
 
+def _clustermap_layout(labels: pd.Index,
+                       figsize: tuple[float, float] | None = None) -> tuple[dict, dict]:
+    """Keyword arguments of `sns.clustermap` and rc parameters that size a clustered heatmap by its
+    number of rows, so that each gets CELL inches and a label that fills most of it.
+
+    The heatmap grows with the rows, instead of their labels shrinking into a blur in a figure of
+    fixed size. seaborn takes the dendrogram, the colour strip and the colorbar as fractions of the
+    figure, so they are converted here from fixed sizes in inches, or they would grow along with
+    the heatmap. seaborn makes room for the labels within `clustermap` itself, so the rc parameters,
+    which set their size, have to be in place by then: use them as `with plt.rc_context(rc):`
+    around the call. `figsize`, if given, is the (width, height) of the heatmap in inches, in place
+    of CELL per row, and the labels shrink to fit it.
+    """
+    n = len(labels)
+    side = float(np.clip(CELL * n, MIN_SIDE, MAX_SIDE))
+    width, height = figsize or (side, side)
+    labelsize = min(8, 0.8 * 72 * min(width, height) / n)  # a label fills 80% of its row
+    grid_w, grid_h = BAND + STRIP + width, BAND + STRIP + height
+    # Room for the labels right of and below the heatmap: a character is about 0.009 in wide per
+    # point of font size, as in plot_gene_by_dim.
+    room = 0.009 * labelsize * max(len(str(label)) for label in labels)
+    fig_w, fig_h = grid_w + room, grid_h + room
+    # The ratios are of the grid of axes, which leaves out the room for the labels, as (row, col):
+    # the row dendrogram takes width, the col one height. cbar_pos is of the figure, and puts the
+    # colorbar in the empty corner left of the legend.
+    size = dict(figsize=(fig_w, fig_h),
+                dendrogram_ratio=(BAND / grid_w, BAND / grid_h),
+                colors_ratio=(STRIP / grid_w, STRIP / grid_h),
+                cbar_pos=(0.2 / fig_w, 1 - 1.4 / fig_h, 0.15 / fig_w, 1.2 / fig_h))
+    rc = {'figure.dpi': 200, 'xtick.labelsize': labelsize, 'ytick.labelsize': labelsize}
+    return size, rc
+
 def plot_modules(sim: pd.DataFrame,
                  Z: np.ndarray,
                  modules: dict[str, list[str]],
                  max_dist: float | None = None,
-                 title: str | None = None) -> ClusterGrid:
+                 title: str | None = None,
+                 figsize: tuple[float, float] | None = None) -> ClusterGrid:
     """Clustered heatmap of a group's gene x gene similarity, genes coloured by module and each
     module outlined and named on the diagonal.
 
@@ -227,6 +268,10 @@ def plot_modules(sim: pd.DataFrame,
         Height at which the tree was cut, drawn as a dashed line on the dendrogram.
     title : str, optional
         Title of the figure, typically the group name.
+    figsize : tuple[float, float], optional
+        Size in inches of the heatmap itself, not of the whole figure: the dendrogram, the legend
+        and the gene names are added around it, and the names shrink to fit. Defaults to 0.1 in
+        per gene, between 4 and 25 in a side.
 
     Returns
     -------
@@ -239,6 +284,9 @@ def plot_modules(sim: pd.DataFrame,
     outlined and named. The colour scale is set by the 99th percentile of the absolute
     off-diagonal similarities rather than by +-1, because the correlations between genes of
     single cells are mostly small.
+
+    The figure grows with the genes, 0.1 in per row and column with the heatmap between 4 and
+    25 in a side, so that their names stay legible, unless `figsize` is given.
     """
     color_of = {gene: color for color, genes in zip(MODULE_COLORS, modules.values()) for gene in genes}
     colors = pd.Series([color_of.get(gene, UNASSIGNED_COLOR) for gene in sim.index],
@@ -246,10 +294,13 @@ def plot_modules(sim: pd.DataFrame,
     off_diag = np.abs(sim.to_numpy()[~np.eye(len(sim), dtype=bool)])
     vmax = max(np.quantile(off_diag, 0.99), 0.1)
 
-    grid = sns.clustermap(sim, row_linkage=Z, col_linkage=Z, row_colors=colors, col_colors=colors,
-                          cmap=DIVERGING, center=0, vmin=-vmax, vmax=vmax,
-                          xticklabels=1, yticklabels=1, cbar_kws={'label': 'Spearman ρ'})
-    grid.ax_heatmap.tick_params(length=0, labelsize=min(8, 500 / len(sim)))
+    size, rc = _clustermap_layout(sim.index, figsize)
+    with plt.rc_context(rc):
+        grid = sns.clustermap(sim, row_linkage=Z, col_linkage=Z, row_colors=colors, col_colors=colors,
+                              cmap=DIVERGING, center=0, vmin=-vmax, vmax=vmax,
+                              xticklabels=1, yticklabels=1, cbar_kws={'label': 'Spearman ρ'}, **size)
+    grid.ax_heatmap.tick_params(length=0)
+    grid.ax_cbar.tick_params(labelsize=7)  # the rc parameters sized its ticks like the genes
     grid.ax_heatmap.set(xlabel='', ylabel='')
     _outline_blocks(grid, modules)
 
@@ -265,14 +316,16 @@ def plot_modules(sim: pd.DataFrame,
     handles = [Patch(color=color, label=f"{key} ({len(genes)}): {', '.join(genes[:3])}")
                for color, (key, genes) in zip(MODULE_COLORS, modules.items())]
     legend_ax.legend(handles=handles, loc='center left', ncol=2, frameon=False, fontsize=7)
-    grid.figure.suptitle(title)
+    # A fixed distance from the top, so the title stays clear of the legend in a large figure.
+    grid.figure.suptitle(title, y=1 - 0.15 / grid.figure.get_figheight(), va='top')
     return grid
 
 def plot_metamodules(sim: pd.DataFrame,
                      Z: np.ndarray,
                      metamodules: pd.DataFrame,
                      max_dist: float | None = None,
-                     title: str | None = None) -> ClusterGrid:
+                     title: str | None = None,
+                     figsize: tuple[float, float] | None = None) -> ClusterGrid:
     """Clustered heatmap of the module x module Jaccard index, modules coloured by metamodule and
     each metamodule outlined and named on the diagonal.
 
@@ -289,6 +342,10 @@ def plot_metamodules(sim: pd.DataFrame,
         Height at which the tree was cut, drawn as a dashed line on the dendrogram.
     title : str, optional
         Title of the figure.
+    figsize : tuple[float, float], optional
+        Size in inches of the heatmap itself, not of the whole figure: the dendrogram, the legend
+        and the module names are added around it, and the names shrink to fit. Defaults to 0.1 in
+        per module, between 4 and 25 in a side.
 
     Returns
     -------
@@ -300,6 +357,9 @@ def plot_metamodules(sim: pd.DataFrame,
     Metamodules past the eighth are drawn in gray, like the modules in no metamodule, but are
     still outlined and named. The colour scale is set by the 99th percentile of the off-diagonal Jaccard
     indices rather than by 1, because most modules share few genes.
+
+    The figure grows with the modules, 0.1 in per row and column with the heatmap between 4 and
+    25 in a side, so that their names stay legible, unless `figsize` is given.
     """
     color_of = {module: color for color, modules in zip(MODULE_COLORS, metamodules['group_info'])
                 for module in modules}
@@ -308,10 +368,13 @@ def plot_metamodules(sim: pd.DataFrame,
     off_diag = sim.to_numpy()[~np.eye(len(sim), dtype=bool)]
     vmax = max(np.quantile(off_diag, 0.99), 0.1)
 
-    grid = sns.clustermap(sim, row_linkage=Z, col_linkage=Z, row_colors=colors, col_colors=colors,
-                          cmap=SEQUENTIAL, vmin=0, vmax=vmax,
-                          xticklabels=1, yticklabels=1, cbar_kws={'label': 'Jaccard index'})
-    grid.ax_heatmap.tick_params(length=0, labelsize=min(8, 500 / len(sim)))
+    size, rc = _clustermap_layout(sim.index, figsize)
+    with plt.rc_context(rc):
+        grid = sns.clustermap(sim, row_linkage=Z, col_linkage=Z, row_colors=colors, col_colors=colors,
+                              cmap=SEQUENTIAL, vmin=0, vmax=vmax,
+                              xticklabels=1, yticklabels=1, cbar_kws={'label': 'Jaccard index'}, **size)
+    grid.ax_heatmap.tick_params(length=0)
+    grid.ax_cbar.tick_params(labelsize=7)  # the rc parameters sized its ticks like the modules
     grid.ax_heatmap.set(xlabel='', ylabel='')
     _outline_blocks(grid, dict(zip(metamodules['name'], metamodules['group_info'])))
 
@@ -327,5 +390,19 @@ def plot_metamodules(sim: pd.DataFrame,
     handles = [Patch(color=color, label=f"{name} ({len(genes)}): {', '.join(genes[:3])}")
                for color, name, genes in zip(MODULE_COLORS, metamodules['name'], metamodules['genes'])]
     legend_ax.legend(handles=handles, loc='center left', ncol=2, frameon=False, fontsize=7)
-    grid.figure.suptitle(title)
+    # A fixed distance from the top, so the title stays clear of the legend in a large figure.
+    grid.figure.suptitle(title, y=1 - 0.15 / grid.figure.get_figheight(), va='top')
     return grid
+
+def plot_scored_modules(adata: ad.AnnData,
+                        keys: list[str],
+                        basis: str,
+                        ncols: int = 3,
+                        **kwargs) -> None:
+    """Plot module scores from ``.obs`` on an embedding, one panel per score, `ncols` per row.
+
+    Each panel is titled with its ``.obs`` key, 'group module_k'. Cells with a NaN score (the
+    other groups, when `score_modules` masks them) are drawn in grey. `kwargs` go to
+    `sc.pl.embedding`.
+    """
+    sc.pl.embedding(adata, basis=basis, color=keys, title=keys, ncols=ncols, **kwargs)

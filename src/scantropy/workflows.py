@@ -7,11 +7,12 @@ import warnings
 import anndata
 import numpy as np
 import pandas as pd
+import scanpy as sc
 
 from .anisotropy import group_anisotropy, multiscale_anisotropy
 from .correlations import pearson_corr_coeff, top_corr
 from .modules import get_modules, get_metamodules
-from .plotting import plot_gene_by_dim
+from .plotting import plot_gene_by_dim, plot_scored_modules
 
 
 def run_scantropy(adata: anndata.AnnData,
@@ -19,7 +20,7 @@ def run_scantropy(adata: anndata.AnnData,
                   feat_associations: bool = True,
                   alpha: float = 0.01,
                   pca_key: str = "X_pca",
-                  skip_multiresolution: bool = False,
+                  quantify_anisotropy: bool = False,
                   resolution_min: float = 1,
                   resolution_max: float = 3,
                   resolution_levels: int = 5,
@@ -53,9 +54,10 @@ def run_scantropy(adata: anndata.AnnData,
     pca_key : str, optional
         Key in ``.obsm`` where the PCA representation is stored. Default is 'X_pca'.
         Must match the representation the neighbors graph was built on.
-    skip_multiresolution : bool, optional
-        Whether to skip the multi-resolution analysis. If True, ``groupby`` must be specified; the ``resolution_min``, ``resolution_max`` and ``resolution_levels``
-        parameters are ignored, ``return_details`` has no effect, and ``adata.obs['anisotropy_score']`` is not written.    resolution_min : float, optional
+    quantify_anisotropy : bool, optional
+        Whether to perform the multi-resolution anisotropy analysis. If False, ``groupby`` must be specified; the ``resolution_min``, ``resolution_max`` and ``resolution_levels``
+        parameters are ignored, ``return_details`` has no effect, and ``adata.obs['anisotropy_score']`` is not written.    
+    resolution_min : float, optional
         Minimum resolution parameter for leiden clustering. Default is 1. 
     resolution_max : float, optional
         Maximum resolution parameter for leiden clustering. Default is 3. 
@@ -109,21 +111,21 @@ def run_scantropy(adata: anndata.AnnData,
         the ``groupby`` and ``data_full`` they were computed with.
     """
 
-    if skip_multiresolution == True and groupby is None:
-        raise ValueError("Either `skip_multiresolution` must be False, or `groupby` must be specified.")
+    if quantify_anisotropy == False and groupby is None:
+        raise ValueError("Either `quantify_anisotropy` must be True, or `groupby` must be specified.")
 
-    if skip_multiresolution:
-        warnings.warn("Skipping multi-resolution analysis, running only group level analysis.")
-    else:
+    if quantify_anisotropy == True:
         multiscale_anisotropy(adata,
-                    alpha=alpha,
-                    resolution_min=resolution_min,
-                    resolution_max=resolution_max,
-                    resolution_levels=resolution_levels,
-                    pca_key=pca_key,
-                    neighbors_key=neighbors_key,
-                    key_added=key_added,
-                    return_details=return_details)
+                            alpha=alpha,
+                            resolution_min=resolution_min,
+                            resolution_max=resolution_max,
+                            resolution_levels=resolution_levels,
+                            pca_key=pca_key,
+                            neighbors_key=neighbors_key,
+                            key_added=key_added,
+                            return_details=return_details)
+    else:
+        print("Skipping multi-resolution analysis, running only group-level analysis.")
 
     if groupby is None:
         warnings.warn("groups not specified, running only multi resolution analysis")
@@ -140,7 +142,7 @@ def run_scantropy(adata: anndata.AnnData,
     if feat_associations:
         if data_full is None:
             warnings.warn("Using adata.X to compute correlations. A log-normalised & unscaled matrix is expected, matching the representation the PCA was computed from: scaled data leaves the correlations unchanged but makes the sparsity and variance QC inert." \
-            "Set the `data_full` parameter to a `.layers` key to pick a different representation or ensure that `adata.X` is a log-normalised & unscaled matrix.")
+            " Set the `data_full` parameter to a `.layers` key to pick a different representation or ensure that `adata.X` is a log-normalised & unscaled matrix.")
         if isinstance(mask_var, str):
             if mask_var not in adata.var.columns:
                 raise ValueError(f"mask_var {mask_var!r} is not a column of adata.var. "
@@ -219,19 +221,20 @@ def plot_genes(adata: anndata.AnnData,
 ####################################################################
 
 def compute_modules(adata: anndata.AnnData,
-               n: int = 20,
+               n: int = 30,
                threshold: float = 0.3,
                max_dist: float = 0.5,
                custom_dist: dict[str, float] | None = None,
                min_size: int = 5,
-               plot: bool = False) -> None:
+               plot: bool | str | list[str] = False,
+               figsize: tuple[float, float] | None = None) -> None:
     """Compute scantropy modules from the correlations stored in ``adata.uns['scantropy']['raw_correlations']``. Requires that ``run_scantropy`` has been run with ``feat_associations=True``.
 
     Parameters
     ----------
     adata : anndata.AnnData
         AnnData object processed by scantropy via `run_scantropy` with `feat_associations=True`. See `run_scantropy` for details.
-    n : int, default 20
+    n : int, default 30
         Number of most strongly correlated features (by absolute correlation) to keep
         per anisotropic dimension, before the threshold is applied.
     threshold : float, default 0.3
@@ -250,8 +253,14 @@ def compute_modules(adata: anndata.AnnData,
         control. Groups not listed are cut at `max_dist`.
     min_size : int, default 5
         When creating modules, the minimum number of features for a cluster to be kept as a module.
-    plot : bool, default False
-            Whether to draw the clustered heatmap of each group, see `plot_modules`.
+    plot : bool, str or list[str], default False
+        Groups whose clustered heatmap to draw, see `plot_modules`: 'all' for every group, a list
+        of group names for those only, False for none. True is the same as 'all'.
+    figsize : tuple[float, float], optional
+        Size in inches of the heatmap of each group, not of the whole figure: the dendrogram, the
+        legend and the gene names are added around it, see `plot_modules`. Defaults to 0.1 in per
+        gene, between 4 and 25 in a side. Only used when `plot` is set.
+
     Returns
     -------
     None
@@ -269,7 +278,8 @@ def compute_modules(adata: anndata.AnnData,
                                                     max_dist=max_dist,
                                                     custom_dist=custom_dist,
                                                     min_size=min_size,
-                                                    plot=plot)
+                                                    plot=plot,
+                                                    figsize=figsize)
     
     return None
 
@@ -278,6 +288,7 @@ def compute_metamodules(adata: anndata.AnnData,
                         min_frac: float = 0.5,
                         min_size: int = 3,
                         plot: bool = False,
+                        figsize: tuple[float, float] | None = None,
                         verbose: bool = False,
                         ) -> None:
     """Compute metamodules from the modules stored in ``adata.uns['scantropy']['modules']``. Requires that ``compute_modules`` has been run.
@@ -300,6 +311,10 @@ def compute_metamodules(adata: anndata.AnnData,
         Minimum number of genes for a metamodule to be kept.
     plot : bool, default False
         Whether to draw the clustered heatmap of the modules, see `plot_metamodules`.
+    figsize : tuple[float, float], optional
+        Size in inches of the heatmap, not of the whole figure: the dendrogram, the legend and the
+        module names are added around it, see `plot_metamodules`. Defaults to 0.1 in per module,
+        between 4 and 25 in a side. Only used when `plot` is True.
     verbose : bool, default False
         Whether ``metamodules_info`` holds all its columns, or only 'name', 'genes' and 'group'.
 
@@ -318,11 +333,180 @@ def compute_metamodules(adata: anndata.AnnData,
                                              min_frac=min_frac,
                                              min_size=min_size,
                                              plot=plot,
+                                             figsize=figsize,
                                              verbose=verbose)
 
     adata.uns['scantropy']['metamodules'] = metamodules
     # anndata cannot write list cells, so the stored table joins them; the lists are in 'metamodules'.
     lists = [col for col in ('genes', 'group', 'group_info') if col in table]
     adata.uns['scantropy']['metamodules_info'] = table.assign(**{col: table[col].map(', '.join) for col in lists})
+
+    return None
+
+def score_modules(adata: anndata.AnnData,
+                  groups: str | list[str] = 'all',
+                  basis: str | None = None,
+                  mask_others: bool = True,
+                  plot: bool = True,
+                  ncols: int = 3,
+                  cmap: str = 'Blues',
+                  vmax: str = 'p99',
+                  keep: bool = False,
+                  **kwargs) -> None:
+    """Score every cell on the modules of the given groups with `sc.tl.score_genes`.
+
+    Requires `compute_modules`. Scores are computed on the matrix the modules were built from,
+    the ``data_full`` layer passed to `run_scantropy` (``.X`` if none), and stored in ``.obs``
+    as 'group module_k', e.g. 'Monocytes module_2'.
+
+    Parameters
+    ----------
+    adata : anndata.AnnData
+        AnnData object with modules in ``.uns['scantropy']['modules']``.
+    groups : str or list[str], default 'all'
+        Groups whose modules to score: 'all' for every group, a group name, or a list of them.
+    basis : str, optional
+        Name of the ``.obsm`` basis to plot the scores on, e.g. 'umap', 'tsne' or 'pca'; the
+        'X_' prefix is optional, as in `sc.pl.embedding`. Required when `plot` is True, ignored
+        otherwise.
+    mask_others : bool, default True
+        Whether to set the score of cells outside the module's group to NaN, or keep the score
+        `sc.tl.score_genes` gave them.
+    plot : bool, default True
+        Whether to draw the scores on the embedding, see `plot_scored_modules`.
+    ncols : int, default 3
+        Number of panels per row. Only used when `plot` is True.
+    cmap : str, default 'Blues'
+        Colormap to use for the plots. Only used when `plot` is True.
+    vmax : str, default 'p99'
+        Maximum value for the color scale. Only used when `plot` is True.
+    keep : bool, default False
+        Whether to leave the scores in ``.obs``. If False they are dropped once plotted. Default False.
+    **kwargs
+        Passed to `sc.pl.embedding`, e.g. `cmap`, `vmin`, `size`. Only used when `plot` is True.
+
+    Returns
+    -------
+    None
+        Scores are stored in ``.obs['group module_k']`` when `keep` is True.
+    """
+    if 'scantropy' not in adata.uns or 'modules' not in adata.uns['scantropy']:
+        raise ValueError("adata.uns['scantropy']['modules'] not found. Run `compute_modules` first.")
+    if plot and basis is None:
+        raise ValueError(f"`basis` is required when `plot` is True. Available bases: {list(adata.obsm)}")
+    if plot and basis not in adata.obsm and f'X_{basis}' not in adata.obsm:  # fail before .obs is touched
+        raise ValueError(f"Basis {basis!r} not found in adata.obsm. Available bases: {list(adata.obsm)}")
+
+    raw = adata.uns['scantropy']['raw_correlations']  # the groupby and data_full the modules were built from
+    labels = adata.obs[raw['groupby']].astype(str).to_numpy()
+    modules = {str(group): mods for group, mods in adata.uns['scantropy']['modules'].items()}
+
+    if isinstance(groups, str):
+        groups = list(modules) if groups == 'all' else [groups]  # a single group, not its characters
+    groups = [str(group) for group in groups]
+    unknown = set(groups).difference(modules)
+    if unknown:
+        raise ValueError(f"Unknown group(s) {sorted(unknown)} in `groups`. Available groups: {sorted(modules)}")
+
+    keys = []
+    for group in groups:
+        if not modules[group]:
+            print(f"{group}: no modules, nothing to score")
+            continue
+        for name, genes in modules[group].items():
+            key = f'{group} {name}'
+            sc.tl.score_genes(adata, [str(gene) for gene in genes],  # read back from .h5ad as np.str_
+                              score_name=key, layer=raw.get('data_full'), use_raw=False)
+            if mask_others:
+                adata.obs.loc[labels != group, key] = np.nan
+            keys.append(key)
+
+    if plot and keys:
+        plot_scored_modules(adata, keys, basis=basis, ncols=ncols, cmap=cmap, vmax=vmax, **kwargs)
+
+    if not keep:
+        adata.obs.drop(columns=keys, inplace=True)
+
+    return None
+
+def score_metamodules(adata: anndata.AnnData,
+                      metamodules: str | list[str] = 'all',
+                      basis: str | None = None,
+                      mask_others: bool = True,
+                      plot: bool = True,
+                      ncols: int = 3,
+                      cmap: str = 'Reds',
+                      vmax: str = 'p99',
+                      keep: bool = False,
+                      **kwargs) -> None:
+    """Score every cell on the given metamodules with `sc.tl.score_genes`.
+
+    Requires `compute_metamodules`. As in `score_modules`, scores are computed on the ``data_full``
+    layer passed to `run_scantropy` (``.X`` if none), and stored in ``.obs`` under the metamodule's
+    name, e.g. 'meta_1'.
+
+    Parameters
+    ----------
+    adata : anndata.AnnData
+        AnnData object with metamodules in ``.uns['scantropy']['metamodules']``.
+    metamodules : str or list[str], default 'all'
+        Metamodules to score: 'all' for every metamodule, a name such as 'meta_1', or a list of them.
+    basis : str, optional
+        Name of the ``.obsm`` basis to plot the scores on, e.g. 'umap', 'tsne' or 'pca'; the
+        'X_' prefix is optional, as in `sc.pl.embedding`. Required when `plot` is True, ignored
+        otherwise.
+    mask_others : bool, default True
+        Whether to set the score of cells outside the groups whose modules built the metamodule to
+        NaN, or keep the score `sc.tl.score_genes` gave them.
+    plot : bool, default True
+        Whether to draw the scores on the embedding, see `plot_scored_modules`.
+    ncols : int, default 3
+        Number of panels per row. Only used when `plot` is True.
+    cmap : str, default 'Reds'
+        Colormap to use for the plots. Only used when `plot` is True.
+    vmax : str, default 'p99'
+        Maximum value for the color scale. Only used when `plot` is True.
+    keep : bool, default False
+        Whether to leave the scores in ``.obs``. If False they are dropped once plotted.
+    **kwargs
+        Passed to `sc.pl.embedding`, e.g. `vmin`, `size`. Only used when `plot` is True.
+
+    Returns
+    -------
+    None
+        Scores are stored in ``.obs['meta_k']`` when `keep` is True.
+    """
+    if 'scantropy' not in adata.uns or 'metamodules' not in adata.uns['scantropy']:
+        raise ValueError("adata.uns['scantropy']['metamodules'] not found. Run `compute_metamodules` first.")
+    if plot and basis is None:
+        raise ValueError(f"`basis` is required when `plot` is True. Available bases: {list(adata.obsm)}")
+    if plot and basis not in adata.obsm and f'X_{basis}' not in adata.obsm:  # fail before .obs is touched
+        raise ValueError(f"Basis {basis!r} not found in adata.obsm. Available bases: {list(adata.obsm)}")
+
+    raw = adata.uns['scantropy']['raw_correlations']  # the groupby and data_full the modules were built from
+    labels = adata.obs[raw['groupby']].astype(str).to_numpy()
+    stored = adata.uns['scantropy']['metamodules']
+    if not stored:
+        print("No metamodules, nothing to score")
+        return None
+
+    if isinstance(metamodules, str):
+        metamodules = list(stored) if metamodules == 'all' else [metamodules]  # a single name, not its characters
+    unknown = set(metamodules).difference(stored)
+    if unknown:
+        raise ValueError(f"Unknown metamodule(s) {sorted(unknown)} in `metamodules`. Available metamodules: {list(stored)}")
+
+    for name in metamodules:
+        sc.tl.score_genes(adata, [str(gene) for gene in stored[name]['genes']],  # read back from .h5ad as np.str_
+                          score_name=name, layer=raw.get('data_full'), use_raw=False)
+        if mask_others:
+            groups = [str(group) for group in stored[name]['groups']]
+            adata.obs.loc[~np.isin(labels, groups), name] = np.nan
+
+    if plot:
+        plot_scored_modules(adata, metamodules, basis=basis, ncols=ncols, cmap=cmap, vmax=vmax, **kwargs)
+
+    if not keep:
+        adata.obs.drop(columns=metamodules, inplace=True)
 
     return None
