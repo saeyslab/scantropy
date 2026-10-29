@@ -44,13 +44,13 @@ def get_modules(adata: anndata.AnnData,
     profiles: the rows of the feature x feature matrix. Cutting the tree at `max_dist` splits
     the features into modules that go up and down together within the group.
 
-    Requires `run_scantropy` with `feat_associations=True` and the features selected by
+    Called by `compute_modules`, which stores the correlations and the features selected by
     `top_corr` in ``.uns['scantropy']['correlations']``.
 
     Parameters
     ----------
     adata : anndata.AnnData
-        AnnData object processed by `run_scantropy`.
+        AnnData object processed by `compute_anisotropy`.
     max_dist : float, default 0.5
         Height at which the tree is cut, in units of 1 - the correlation between profiles: the
         profiles of a module's features correlate above 1 - max_dist on average. Lower it for
@@ -85,9 +85,9 @@ def get_modules(adata: anndata.AnnData,
     module. Anticorrelated features have opposite profiles, so the two poles of an
     anisotropic dimension end up in separate modules.
     """
-    raw = adata.uns['scantropy']['raw_correlations']  # the groupby and data_full the correlations used
+    raw = adata.uns['scantropy']['raw_correlations']  # the groupby and layer the correlations used
     labels = adata.obs[raw['groupby']].astype(str).to_numpy()
-    layer = raw.get('data_full')  # None means adata.X
+    layer = raw.get('layer')  # None means adata.X
 
     # The groups to plot, matched by name as in custom_dist.
     groups = [str(group) for group in adata.uns['scantropy']['correlations']]

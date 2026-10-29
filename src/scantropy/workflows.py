@@ -15,28 +15,22 @@ from .modules import get_modules, get_metamodules
 from .plotting import plot_gene_by_dim, plot_scored_modules
 
 
-def run_scantropy(adata: anndata.AnnData,
-                  groupby: str | None = None,
-                  feat_associations: bool = True,
-                  alpha: float = 0.01,
-                  pca_key: str = "X_pca",
-                  quantify_anisotropy: bool = False,
-                  resolution_min: float = 1,
-                  resolution_max: float = 3,
-                  resolution_levels: int = 5,
-                  neighbors_key: str | None = None,
-                  key_added: str = "scantropy_leiden_res",
-                  return_details: bool = False,
-                  plot: bool = True,
-                  figsize: tuple[int, int] = (10, 6),
-                  prefix: str = 'dim',
-                  data_full: None | str = None,
-                  mask_var: str | np.ndarray | None = None,
-                  min_nonzero_obs: int = 10,
-                  min_nonzero_frac: float = 0.05,
-                  min_std: float = 0.01,
-                  ) -> None:
-    """Run the full scantropy workflow on an AnnData object.
+def compute_anisotropy(adata: anndata.AnnData,
+                       groupby: str | None = None,
+                       alpha: float = 0.01,
+                       pca_key: str = "X_pca",
+                       multi_resolution: bool = False,
+                       resolution_min: float = 1,
+                       resolution_max: float = 3,
+                       resolution_levels: int = 5,
+                       neighbors_key: str | None = None,
+                       key_added: str = "scantropy_leiden_res",
+                       return_details: bool = False,
+                       plot: bool = True,
+                       figsize: tuple[int, int] = (10, 6),
+                       prefix: str = 'dim',
+                       ) -> None:
+    """Test the anisotropy of the groups of an AnnData object and/or of its clusters across resolutions.
 
     Parameters
     ----------
@@ -46,17 +40,14 @@ def run_scantropy(adata: anndata.AnnData,
     groupby : str, optional
         Key of the column in ``.obs`` holding categorical group labels. If not given,
         only the multi-resolution analysis is run.
-    feat_associations : bool, optional
-        If True, compute Pearson correlations between the reduced dimensions and the
-        original features within each group. Default is True.
     alpha : float, optional
         Significance level for the anisotropy test (default is 0.01).
     pca_key : str, optional
         Key in ``.obsm`` where the PCA representation is stored. Default is 'X_pca'.
         Must match the representation the neighbors graph was built on.
-    quantify_anisotropy : bool, optional
+    multi_resolution : bool, optional
         Whether to perform the multi-resolution anisotropy analysis. If False, ``groupby`` must be specified; the ``resolution_min``, ``resolution_max`` and ``resolution_levels``
-        parameters are ignored, ``return_details`` has no effect, and ``adata.obs['anisotropy_score']`` is not written.    
+        parameters are ignored, ``return_details`` has no effect, and ``adata.obs['anisotropy_index']`` is not written.
     resolution_min : float, optional
         Minimum resolution parameter for leiden clustering. Default is 1. 
     resolution_max : float, optional
@@ -78,43 +69,20 @@ def run_scantropy(adata: anndata.AnnData,
         Default is True. Only used when ``groupby`` is given.
     figsize : tuple[int, int], optional
         Size of the heatmap figure. Default is (10, 6). Only used when ``plot`` is True.
-    data_full : str, optional
-        Key in ``.layers`` where the full data is stored. If not specified, ``adata.X`` is used. Only used when ``feat_associations`` is True.
-        Expected to hold log-normalised values, matching the representation the PCA was computed
-        from before any per-feature scaling. Scaled data leaves the correlations unchanged but
-        makes ``min_nonzero_obs``, ``min_nonzero_frac`` and ``min_std`` inert.
-    mask_var : str or np.ndarray, optional
-        Subset of the features to correlate, as in scanpy: the name of a boolean column of
-        ``.var`` (``'highly_variable'``, say) or a boolean array of length ``adata.n_vars``,
-        where True keeps a feature. ``.uns['scantropy']['raw_correlations']`` then holds only the
-        kept features, their names included. If not specified, every feature in ``data_full`` is used.
-        Only used when ``feat_associations`` is True.
-    min_nonzero_obs : int, optional
-        Minimum number of observations of a group in which a feature has to be non-zero for its
-        correlations to be kept. Default is 10. Only used when ``feat_associations`` is True.
-    min_nonzero_frac : float, optional
-        Minimum fraction of the observations of a group in which a feature has to be non-zero for
-        its correlations to be kept. Default is 0.05. Combined with ``min_nonzero_obs`` so that a
-        feature has to clear both floors. Only used when ``feat_associations`` is True.
-    min_std : float, optional
-        Minimum within-group standard deviation, in the units of the full data, that a feature has
-        to reach for its correlations to be kept. Default is 0.01. Only used when
-        ``feat_associations`` is True.
 
     Returns
     -------
     None
-        Results are stored in ``adata``: per-observation scores in
-        ``.obs['anisotropy_score']``, group results in
-        ``.uns['scantropy']['group_anisotropy']`` and, when ``feat_associations`` is
-        True, the correlations in ``.uns['scantropy']['raw_correlations']``, together with
-        the ``groupby`` and ``data_full`` they were computed with.
+        Results are stored in ``adata``: per-observation indices in
+        ``.obs['anisotropy_index']`` (when ``multi_resolution`` is True) and group results in
+        ``.uns['scantropy']['group_anisotropy']``, together with the ``groupby`` and ``pca_key``
+        they were computed with.
     """
 
-    if quantify_anisotropy == False and groupby is None:
-        raise ValueError("Either `quantify_anisotropy` must be True, or `groupby` must be specified.")
+    if not multi_resolution and groupby is None:
+        raise ValueError("Either `multi_resolution` must be True, or `groupby` must be specified.")
 
-    if quantify_anisotropy == True:
+    if multi_resolution:
         multiscale_anisotropy(adata,
                             alpha=alpha,
                             resolution_min=resolution_min,
@@ -138,31 +106,7 @@ def run_scantropy(adata: anndata.AnnData,
                      plot=plot,
                      figsize=figsize,
                      prefix=prefix)
-
-    if feat_associations:
-        if data_full is None:
-            warnings.warn("Using adata.X to compute correlations. A log-normalised & unscaled matrix is expected, matching the representation the PCA was computed from: scaled data leaves the correlations unchanged but makes the sparsity and variance QC inert." \
-            " Set the `data_full` parameter to a `.layers` key to pick a different representation or ensure that `adata.X` is a log-normalised & unscaled matrix.")
-        if isinstance(mask_var, str):
-            if mask_var not in adata.var.columns:
-                raise ValueError(f"mask_var {mask_var!r} is not a column of adata.var. "
-                                 "Pass the name of a boolean `.var` column or a boolean array.")
-            mask = adata.var[mask_var].to_numpy()
-        else:
-            mask = mask_var
-
-        raw = pearson_corr_coeff(
-            data_reduced=adata.obsm[pca_key],
-            data_full=adata.layers[data_full] if data_full is not None else adata.X,
-            groupby=adata.obs[groupby].to_numpy(),
-            feature_names=adata.var_names.to_numpy(),
-            mask_var=mask,
-            min_nonzero_obs=min_nonzero_obs,
-            min_nonzero_frac=min_nonzero_frac,
-            min_std=min_std,
-        )
-        raw.update(groupby=groupby, data_full=data_full)  # so `get_modules` reads the same cells and matrix
-        adata.uns['scantropy']['raw_correlations'] = raw
+    adata.uns['scantropy']['group_anisotropy'].update(groupby=groupby, pca_key=pca_key)  # so `compute_modules` reads the same cells and PCA
 
     return None
 
@@ -176,12 +120,12 @@ def plot_genes(adata: anndata.AnnData,
                show: bool = True) -> dict | None:
     """Plot the most strongly correlated features for each anisotropic dimension of each group.
     
-    Requires that ``run_scantropy`` has been run with ``feat_associations=True``, which stores feature correlations in ``adata.uns['scantropy']['raw_correlations']``
+    Requires that ``compute_modules`` has been run, which stores feature correlations in ``adata.uns['scantropy']['raw_correlations']``
 
     Parameters
     ----------
     adata : anndata.AnnData
-        AnnData object having a valid ``.uns['scantropy']['raw_correlations']`` entry, which is created by ``run_scantropy`` with ``feat_associations=True``.
+        AnnData object having a valid ``.uns['scantropy']['raw_correlations']`` entry, which is created by ``compute_modules``.
     n : int, default 20
         Number of most strongly correlated features to plot per dimension.
     group : str, default 'all'
@@ -207,7 +151,7 @@ def plot_genes(adata: anndata.AnnData,
 
 
     if 'scantropy' not in adata.uns or 'raw_correlations' not in adata.uns['scantropy']:
-        raise ValueError("adata.uns['scantropy']['raw_correlations'] not found. Run `run_scantropy` with `feat_associations=True` first.")
+        raise ValueError("adata.uns['scantropy']['raw_correlations'] not found. Run `compute_modules` first.")
 
     res = plot_gene_by_dim(corr_result=adata.uns['scantropy']['raw_correlations'],
                      rejected_dict=adata.uns['scantropy']['group_anisotropy']['rejected_results'],
@@ -227,13 +171,18 @@ def compute_modules(adata: anndata.AnnData,
                custom_dist: dict[str, float] | None = None,
                min_size: int = 5,
                plot: bool | str | list[str] = False,
-               figsize: tuple[float, float] | None = None) -> None:
-    """Compute scantropy modules from the correlations stored in ``adata.uns['scantropy']['raw_correlations']``. Requires that ``run_scantropy`` has been run with ``feat_associations=True``.
+               figsize: tuple[float, float] | None = None,
+               layer: str | None = None,
+               mask_var: str | np.ndarray | None = None,
+               min_nonzero_obs: int = 10,
+               min_nonzero_frac: float = 0.05,
+               min_std: float = 0.01) -> None:
+    """Compute scantropy modules: correlate the anisotropic dimensions with the features of each group, keep the most correlated ones and cluster them. Requires that ``compute_anisotropy`` has been run with ``groupby``.
 
     Parameters
     ----------
     adata : anndata.AnnData
-        AnnData object processed by scantropy via `run_scantropy` with `feat_associations=True`. See `run_scantropy` for details.
+        AnnData object processed by scantropy via `compute_anisotropy` with `groupby`. See `compute_anisotropy` for details.
     n : int, default 30
         Number of most strongly correlated features (by absolute correlation) to keep
         per anisotropic dimension, before the threshold is applied.
@@ -260,14 +209,59 @@ def compute_modules(adata: anndata.AnnData,
         Size in inches of the heatmap of each group, not of the whole figure: the dendrogram, the
         legend and the gene names are added around it, see `plot_modules`. Defaults to 0.1 in per
         gene, between 4 and 25 in a side. Only used when `plot` is set.
+    layer : str, optional
+        Key in ``.layers`` where the full data is stored. If not specified, ``adata.X`` is used.
+        Expected to hold log-normalised values, matching the representation the PCA was computed
+        from before any per-feature scaling. Scaled data leaves the correlations unchanged but
+        makes ``min_nonzero_obs``, ``min_nonzero_frac`` and ``min_std`` inert.
+    mask_var : str or np.ndarray, optional
+        Subset of the features to correlate, as in scanpy: the name of a boolean column of
+        ``.var`` (``'highly_variable'``, say) or a boolean array of length ``adata.n_vars``,
+        where True keeps a feature. ``.uns['scantropy']['raw_correlations']`` then holds only the
+        kept features, their names included. If not specified, every feature in ``layer`` is used.
+    min_nonzero_obs : int, default 10
+        Minimum number of observations of a group in which a feature has to be non-zero for its
+        correlations to be kept.
+    min_nonzero_frac : float, default 0.05
+        Minimum fraction of the observations of a group in which a feature has to be non-zero for
+        its correlations to be kept. Combined with ``min_nonzero_obs`` so that a feature has to
+        clear both floors.
+    min_std : float, default 0.01
+        Minimum within-group standard deviation, in the units of the full data, that a feature has
+        to reach for its correlations to be kept.
 
     Returns
     -------
     None
-        Modules are stored in ``adata.uns['scantropy']['modules']``"""
+        Modules are stored in ``adata.uns['scantropy']['modules']`` and the correlations they
+        come from in ``.uns['scantropy']['raw_correlations']``, together with the ``groupby``
+        and ``layer`` they were computed with."""
 
-    if 'scantropy' not in adata.uns or 'raw_correlations' not in adata.uns['scantropy']:
-        raise ValueError("adata.uns['scantropy']['raw_correlations'] not found. Run `run_scantropy` with `feat_associations=True` first.")
+    if 'scantropy' not in adata.uns or 'group_anisotropy' not in adata.uns['scantropy']:
+        raise ValueError("adata.uns['scantropy']['group_anisotropy'] not found. Run `compute_anisotropy` with `groupby` first.")
+
+    if layer is None:
+        warnings.warn("Using adata.X to compute correlations. A log-normalised & unscaled matrix is expected, matching the representation the PCA was computed from: scaled data leaves the correlations unchanged but makes the sparsity and variance QC inert." \
+        " Set the `layer` parameter to a `.layers` key to pick a different representation or ensure that `adata.X` is a log-normalised & unscaled matrix.")
+    if isinstance(mask_var, str):
+        if mask_var not in adata.var.columns:
+            raise ValueError(f"mask_var {mask_var!r} is not a column of adata.var. "
+                             "Pass the name of a boolean `.var` column or a boolean array.")
+        mask_var = adata.var[mask_var].to_numpy()
+
+    groupby, pca_key = (adata.uns['scantropy']['group_anisotropy'][key] for key in ('groupby', 'pca_key'))
+    raw = pearson_corr_coeff(
+        data_reduced=adata.obsm[pca_key],
+        data_full=adata.layers[layer] if layer is not None else adata.X,
+        groupby=adata.obs[groupby].to_numpy(),
+        feature_names=adata.var_names.to_numpy(),
+        mask_var=mask_var,
+        min_nonzero_obs=min_nonzero_obs,
+        min_nonzero_frac=min_nonzero_frac,
+        min_std=min_std,
+    )
+    raw.update(groupby=groupby, layer=layer)  # so `get_modules` reads the same cells and matrix
+    adata.uns['scantropy']['raw_correlations'] = raw
 
     adata.uns['scantropy']['correlations'] = top_corr(adata.uns['scantropy']['raw_correlations'],
                                                       rejected_dict=adata.uns['scantropy']['group_anisotropy']['rejected_results'],
@@ -356,7 +350,7 @@ def score_modules(adata: anndata.AnnData,
     """Score every cell on the modules of the given groups with `sc.tl.score_genes`.
 
     Requires `compute_modules`. Scores are computed on the matrix the modules were built from,
-    the ``data_full`` layer passed to `run_scantropy` (``.X`` if none), and stored in ``.obs``
+    the ``layer`` passed to `compute_modules` (``.X`` if none), and stored in ``.obs``
     as 'group module_k', e.g. 'Monocytes module_2'.
 
     Parameters
@@ -397,7 +391,7 @@ def score_modules(adata: anndata.AnnData,
     if plot and basis not in adata.obsm and f'X_{basis}' not in adata.obsm:  # fail before .obs is touched
         raise ValueError(f"Basis {basis!r} not found in adata.obsm. Available bases: {list(adata.obsm)}")
 
-    raw = adata.uns['scantropy']['raw_correlations']  # the groupby and data_full the modules were built from
+    raw = adata.uns['scantropy']['raw_correlations']  # the groupby and layer the modules were built from
     labels = adata.obs[raw['groupby']].astype(str).to_numpy()
     modules = {str(group): mods for group, mods in adata.uns['scantropy']['modules'].items()}
 
@@ -416,7 +410,7 @@ def score_modules(adata: anndata.AnnData,
         for name, genes in modules[group].items():
             key = f'{group} {name}'
             sc.tl.score_genes(adata, [str(gene) for gene in genes],  # read back from .h5ad as np.str_
-                              score_name=key, layer=raw.get('data_full'), use_raw=False)
+                              score_name=key, layer=raw.get('layer'), use_raw=False)
             if mask_others:
                 adata.obs.loc[labels != group, key] = np.nan
             keys.append(key)
@@ -441,8 +435,8 @@ def score_metamodules(adata: anndata.AnnData,
                       **kwargs) -> None:
     """Score every cell on the given metamodules with `sc.tl.score_genes`.
 
-    Requires `compute_metamodules`. As in `score_modules`, scores are computed on the ``data_full``
-    layer passed to `run_scantropy` (``.X`` if none), and stored in ``.obs`` under the metamodule's
+    Requires `compute_metamodules`. As in `score_modules`, scores are computed on the ``layer``
+    passed to `compute_modules` (``.X`` if none), and stored in ``.obs`` under the metamodule's
     name, e.g. 'meta_1'.
 
     Parameters
@@ -483,7 +477,7 @@ def score_metamodules(adata: anndata.AnnData,
     if plot and basis not in adata.obsm and f'X_{basis}' not in adata.obsm:  # fail before .obs is touched
         raise ValueError(f"Basis {basis!r} not found in adata.obsm. Available bases: {list(adata.obsm)}")
 
-    raw = adata.uns['scantropy']['raw_correlations']  # the groupby and data_full the modules were built from
+    raw = adata.uns['scantropy']['raw_correlations']  # the groupby and layer the modules were built from
     labels = adata.obs[raw['groupby']].astype(str).to_numpy()
     stored = adata.uns['scantropy']['metamodules']
     if not stored:
@@ -498,7 +492,7 @@ def score_metamodules(adata: anndata.AnnData,
 
     for name in metamodules:
         sc.tl.score_genes(adata, [str(gene) for gene in stored[name]['genes']],  # read back from .h5ad as np.str_
-                          score_name=name, layer=raw.get('data_full'), use_raw=False)
+                          score_name=name, layer=raw.get('layer'), use_raw=False)
         if mask_others:
             groups = [str(group) for group in stored[name]['groups']]
             adata.obs.loc[~np.isin(labels, groups), name] = np.nan
