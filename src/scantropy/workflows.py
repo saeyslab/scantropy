@@ -359,6 +359,8 @@ def score_modules(adata: anndata.AnnData,
         AnnData object with modules in ``.uns['scantropy']['modules']``.
     groups : str or list[str], default 'all'
         Groups whose modules to score: 'all' for every group, a group name, or a list of them.
+        A list also sets the order of the plots, e.g. following biological knowledge or
+        trajectory inference results. With 'all', groups are plotted in alphabetical order.
     basis : str, optional
         Name of the ``.obsm`` basis to plot the scores on, e.g. 'umap', 'tsne' or 'pca'; the
         'X_' prefix is optional, as in `sc.pl.embedding`. Required when `plot` is True, ignored
