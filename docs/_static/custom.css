@@ -1,0 +1,62 @@
+/* Vertical navigation: brand on top, four entries below */
+.sidebar-brand {
+  display: block;
+  margin: 0 auto 0.5rem;
+  max-width: 150px;
+}
+.sidebar-brand__logo {
+  width: 100%;
+  height: auto;
+}
+.sidebar-links ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sidebar-links li {
+  margin: 0.15rem 0;
+}
+.sidebar-links a {
+  display: block;
+  padding: 0.45rem 0.9rem;
+  border-radius: 0.5rem;
+  font-size: 1.05rem;
+  font-weight: 500;
+  color: var(--pst-color-text-base);
+  text-decoration: none;
+}
+.sidebar-links a:hover {
+  background: var(--pst-color-surface);
+  color: var(--pst-color-primary);
+}
+.sidebar-links li.current > a {
+  background: var(--pst-color-primary-bg);
+  color: var(--pst-color-primary);
+}
+
+/* Landing page */
+/* the landing page opens with the logo, not with a title */
+section#scantropy > h1 {
+  display: none;
+}
+.hero {
+  text-align: center;
+  margin: 1rem 0 2rem;
+}
+.hero img.hero-logo {
+  width: 260px;
+  max-width: 60%;
+}
+.pipeline-figure a {
+  cursor: zoom-in;
+}
+.pipeline-figure img {
+  border-radius: 0.5rem;
+  background: #fff;
+  padding: 0.5rem;
+}
+
+/* Top bar: theme switcher and GitHub on the right */
+.bd-header .navbar-header-items__end {
+  margin-left: auto;
+}
