@@ -363,7 +363,7 @@ def score_modules(adata: anndata.AnnData,
         trajectory inference results. With 'all', groups are plotted in alphabetical order.
     basis : str, optional
         Name of the ``.obsm`` basis to plot the scores on, e.g. 'umap', 'tsne' or 'pca'; the
-        'X_' prefix is optional, as in `sc.pl.embedding`. Required when `plot` is True, ignored
+        ``'X_'`` prefix is optional, as in `sc.pl.embedding`. Required when `plot` is True, ignored
         otherwise.
     mask_others : bool, default True
         Whether to set the score of cells outside the module's group to NaN, or keep the score
@@ -449,7 +449,7 @@ def score_metamodules(adata: anndata.AnnData,
         Metamodules to score: 'all' for every metamodule, a name such as 'meta_1', or a list of them.
     basis : str, optional
         Name of the ``.obsm`` basis to plot the scores on, e.g. 'umap', 'tsne' or 'pca'; the
-        'X_' prefix is optional, as in `sc.pl.embedding`. Required when `plot` is True, ignored
+        ``'X_'`` prefix is optional, as in `sc.pl.embedding`. Required when `plot` is True, ignored
         otherwise.
     mask_others : bool, default True
         Whether to set the score of cells outside the groups whose modules built the metamodule to

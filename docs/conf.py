@@ -15,7 +15,7 @@ current_year = datetime.now().year
 # -- General project information -----------------------------
 # General information about the project.
 project = "scantropy"
-copyright = "Copyright © 2026 Luca Leomazzi"
+copyright = "2026 Luca Leomazzi"
 html_show_sphinx = False
 
 # Try to get the version info for the project you're documenting, acts as replacement for
@@ -114,20 +114,37 @@ html_theme = "pydata_sphinx_theme"
 
 # The name of an image file (relative to this directory) to place at the top
 # of the sidebar.
-# html_logo = None
+html_logo = "../img/scantropy_logo.png"
 
 # The name of an image file (within the static path) to use as favicon of the
 # docs.  This file should be a Windows icon file (.ico) being 16x16 or 32x32
 # pixels large.
-# html_favicon = None
+html_favicon = "../img/scantropy_logo.png"
 
 # Add any paths that contain custom static files (such as style sheets) here,
 # relative to this directory. They are copied after the builtin static files,
 # so a file named "default.css" will overwrite the builtin "default.css".
-# html_static_path = ['_static']
+html_static_path = ["_static"]
+html_css_files = ["custom.css"]
 
-# Custom sidebar templates, maps document names to template names.
-# html_sidebars = {}
+# Vertical navigation only: brand + the four entries, on every page (landing included)
+html_sidebars = {"**": ["sidebar-brand", "sidebar-links"]}
+html_theme_options = {
+    "navbar_start": [],
+    "navbar_center": [],
+    "navbar_end": ["theme-switcher", "navbar-icon-links"],
+    "navbar_persistent": [],
+    "show_prev_next": False,
+    "footer_start": ["copyright"],
+    "footer_end": [],
+    "icon_links": [
+        {
+            "name": "GitHub",
+            "url": "https://github.com/LuLeom/scantropy",
+            "icon": "fa-brands fa-github",
+        },
+    ],
+}
 
 # Additional templates that should be rendered to pages, maps page names to
 # template names.
@@ -151,3 +168,15 @@ htmlhelp_basename = "scantropy_doc"
 intersphinx_mapping = {
     "python": ("https://docs.python.org/", None),
 }
+
+
+# AutoAPI's summary tables append "(args) -> return" to every function; keep just the name.
+def setup(app):
+    from autoapi.directives import AutoapiSummary
+
+    get_items = AutoapiSummary.get_items
+
+    def get_items_without_signature(self, names):
+        return [(name, "", summary, ref) for name, _, summary, ref in get_items(self, names)]
+
+    AutoapiSummary.get_items = get_items_without_signature

@@ -48,10 +48,10 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/Saeys Lab/scantropy"
-"Source Code" = "https://github.com/Saeys Lab/scantropy"
-"Bug Tracker" = "https://github.com/Saeys Lab/scantropy/issues"
-Documentation = "https://github.com/Saeys Lab/scantropy/blob/main/README.md"
+Homepage = "https://github.com/LuLeom/scantropy"
+"Source Code" = "https://github.com/LuLeom/scantropy"
+"Bug Tracker" = "https://github.com/LuLeom/scantropy/issues"
+Documentation = "https://github.com/LuLeom/scantropy/blob/main/README.md"
 # Note: update this url when you have published your package to pypi. (or delete it)
 Download = "https://pypi.org/project/scantropy/#files"
 

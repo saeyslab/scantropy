@@ -16,6 +16,7 @@ Please describe changes for every Pull Request
 * Added .gittatributes file (PR #13)
 * docs/ includes a tutorial notebook and image logo added (PR #14)
 * Module and metamodule heatmaps grow with their number of genes (0.1 in per row, at 200 dpi), so the gene names stay legible (PR #19)
+* Intro notebook rebuilt on the pancreas dataset with the current API (modules, metamodules, scoring). README and documentation updated. (PR #20)
 
 ## New Features
 * Implemented leiden clustering as default (PR #8)

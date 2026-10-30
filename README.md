@@ -10,10 +10,7 @@
 
 *TODO: the above badges that indicate python version and package version will only work when package will be on PyPI.*
 
-**Scantropy** is a python package that provides two core workflows:
-
-- `multiscale_anisotropy(...)` to quantify anisotropy for each observation across multiple clustering scales.
-- `group_anisotropy(...)` to summarize anisotropy across categorical groups of observations (such as cell types) and visualize anisotropy across dimensions.
+**Scantropy** is a fast, lightweight tool to detect anisotropy in single-cell data: it tests cell groups for gradients and continua, and quantifies them per cell. Genes that change together along these directions are grouped into modules, uncovering coordinated programs behind processes like differentiation or the cell cycle, directly from an AnnData object.
 
 ## Get started
 
@@ -34,6 +31,25 @@ uv pip install git+https://github.com/LuLeom/scantropy.git@main
 
 ## Example
 
+### With AnnData
+Scantropy requires having a pca (or batch-corrected pca) in a `.obsm` slot and a nearest neighbors distance matrix/graph (e.g. output of `sc.pp.neighbors`) in a `obsp` slot. For the full analysis, we recommend keeping the lognorm matrix in `.X` or stored in a `.layers` slot (which should be specified)
+
+```python
+import scantropy as scan
+
+# Per-cell anisotropy index only
+scan.compute_anisotropy(adata, multi_resolution=True)
+
+# Full workflow
+scan.compute_anisotropy(adata, groupby='cell_type')
+
+scan.compute_modules(adata, layer='lognorm')
+scan.score_modules(adata, plot= True, basis='umap')
+
+scan.compute_metamodules(adata)
+scan.score_metamodules(adata, plot= True, basis='umap')
+```
+
 ### With numpy array
 ```python
 from scantropy import multiscale_anisotropy, group_anisotropy
@@ -44,35 +60,19 @@ scores = multiscale_anisotropy(pca_matrix)
 # Suppose `group_array` is a 1-D numpy.ndarray containing labels for the
 # observations in `pca_matrix`
 # by default it will plot the anisotropy heatmap
-group_scores = group_anisotropy(data, group_array)
+group_scores = group_anisotropy(pca_matrix, group_array)
 ```
 
-### With AnnData
-Scantropy requires having a pca (or batch-corrected pca) in a `.obsm` slot and a nearest neighbors distance matrix/graph (e.g. output of `sc.pp.neighbors`) in a `obsp` slot. For the full analysis, we recommend keeping the lognorm matrix in `.X` or stored in a `.layers` slot (which should be specified)
+As the documentation is still a work in progress, please use ```help()``` to check function parameters.
 
 ```python
 import scantropy as scan
-
-# Suppose `adata` is an anndata.AnnData object with valid .obsm['X_pca']
-# and .obsp['distances', 'connectivities']
-scan.run_scantropy(adata)  # will run only the multiscale analysis
-
-# OR, for the full scantropy workflow. Suppose .obs['cell_type'] exists in
-# the AnnData object and .layers['lognorm'] stores log-normalized &
-# unscaled counts.
-scan.run_scantropy(adata, groupby='cell_type', data_full='lognorm')
-
-# Plot feature correlated with anisotropic dimensions
-scan.plot_genes(adata)
-```
-
-As the documentation is still a work in progress, please use ```help()``` to check function parameters
-and the example notebooks in `example_notebooks/` for usage examples and further guidance.
-
-```python
-import scantropy as scan
-help(scan.run_scantropy)
+help(scan.compute_anisotropy)
+help(scan.compute_modules)
 help(scan.plot_genes)
+help(scan.score_modules)
+help(scan.compute_metamodules)
+help(scan.score_metamodules)
 help(scan.multiscale_anisotropy)
 help(scan.group_anisotropy)
 ```
