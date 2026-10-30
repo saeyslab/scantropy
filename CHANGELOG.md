@@ -8,6 +8,11 @@ Please describe changes for every Pull Request
 * `workflows.py` module allow to run end-to-end scantropy pipeline on AnnData objects with few user-facing commands (PR #12)
 * Implemented scantropy modules/metamodules in `modules.py` (PR#18)
 
+## Breaking Changes
+* `run_scantropy` is replaced by `compute_anisotropy`, which only tests the anisotropy. The feature correlations (`feat_associations` is dropped, `data_full` is now `layer`; `mask_var`, `min_nonzero_obs`, `min_nonzero_frac` and `min_std` keep their names) are computed by `compute_modules` (PR #21)
+* `quantify_anisotropy` is renamed `multi_resolution`, `.obs['anisotropy_score']` is renamed `.obs['anisotropy_index']`, and `compute_anisotropy_score` is renamed `compute_anisotropy_index` (PR #21)
+* `.uns['scantropy']['raw_correlations']` stores the `layer` instead of `data_full`, so objects saved with an earlier version have to be recomputed (PR #21)
+
 ## Minor Changes
 * Created .github folder and pull request template (PR #7)
 * Created example notebook (PR #8)
@@ -16,6 +21,9 @@ Please describe changes for every Pull Request
 * Added .gittatributes file (PR #13)
 * docs/ includes a tutorial notebook and image logo added (PR #14)
 * Module and metamodule heatmaps grow with their number of genes (0.1 in per row, at 200 dpi), so the gene names stay legible (PR #19)
+* Intro notebook rebuilt on the pancreas dataset with the current API (modules, metamodules, scoring). README and documentation updated. (PR #21)
+* The anisotropy heatmap shows 1 - Es (the excess variance share per PC) instead of Es, and the multi-resolution result is called the anisotropy index instead of the anisotropy score (PR #21)
+* Docs: installation page, sidebar and theme tweaks, and unit tests for `modules.py` (PR #21)
 
 ## New Features
 * Implemented leiden clustering as default (PR #8)

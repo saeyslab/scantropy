@@ -1,49 +1,57 @@
-# Welcome to scantropy's Documentation '
+---
+html_theme.sidebar_secondary.remove: true
+---
 
-## Overview
+# Scantropy
 
 :::{toctree}
-:maxdepth: 2
 :hidden:
-:caption: Contents:
 
-Home <self>
-tutorials/quickstart
+Scantropy <self>
+Installation <installation>
+Intro <tutorials/intro>
+API <autoapi/index>
 :::
 
-This is the landing page of your docs. you can update it as you'd like to.
-This documentation example uses myst markdown as the primary documentation syntax.
+::::{div} hero
+![scantropy logo](../img/scantropy_logo.png){.hero-logo}
+::::
 
+Scantropy is a fast, lightweight tool to detect anisotropy in single-cell data: it tests cell groups for gradients and continua, and quantifies them per cell. Genes that change together along these directions are grouped into modules, uncovering coordinated programs behind processes like differentiation or the cell cycle, directly from an AnnData object.
 
-:::{button-link} <https://www.pyopensci.org/python-package-guide/documentation/hosting-tools/myst-markdown-rst-doc-syntax.html>
-:color: primary
-:class: sd-rounded-pill float-left
+## The pipeline
 
-Learn more about myst in our pyOpenSci packaging guide.
+All results are stored in the same AnnData object, so each step builds on the previous ones.
 
+::::{div} pipeline-figure
+:::{image} ../img/scantropy_pipeline.png
+:alt: The scantropy pipeline
+:target: _images/scantropy_pipeline.png
 :::
+::::
 
-Myst is a version of markdown that has more formatting flexibility.
-This is what a sphinx directive looks like using myst markdown formatting:
+## What your data needs
 
-```markdown
-:::{toctree}
-:maxdepth: 2
-:caption: Contents:
-:::
+Scantropy works on an [AnnData](https://anndata.readthedocs.io) object preprocessed with [scanpy](https://scanpy.readthedocs.io):
 
+- a PCA in `adata.obsm['X_pca']` (or a batch-corrected one, passed with `pca_key`)
+- a neighbors graph built on that same PCA, e.g. with `scanpy.pp.neighbors(adata)`
+- a column in `adata.obs` with the groups to test, e.g. cell types (only for `groupby`)
+- the library-sized & log-normalised counts in `adata.X` or in a layer (for `compute_modules`)
+
+The [Intro](tutorials/intro) shows how to prepare all of this.
+
+## In a few lines
+
+```python
+import scantropy as scan
+
+scan.compute_anisotropy(adata, groupby="cell_type", multi_resolution=True)
+scan.compute_modules(adata, layer="lognorm")
+scan.score_modules(adata, basis="umap")
+
+scan.compute_metamodules(adata)
+scan.score_metamodules(adata, basis="umap")
 ```
 
-If you see syntax like the syntax below, you are looking at rst.
-
-```rst
-.. toctree::
-   :maxdepth: 2
-   :caption: Contents:
-```
-
-## Copyright
-
-- Copyright © 2026 Luca Leomazzi.
-- Free software distributed under the MIT License.
-
+The [Intro](tutorials/intro) walks through the full workflow on a real dataset.

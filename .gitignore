@@ -250,3 +250,4 @@ _version.py
 
 #Locally stored data
 data/
+example_notebooks/

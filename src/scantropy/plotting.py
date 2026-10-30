@@ -1,5 +1,5 @@
 """
-Functions that help with plotting the anisotropy score and related visualizations.
+Functions that help with plotting the anisotropy index and related visualizations.
 """
 
 import matplotlib.pyplot as plt
@@ -41,11 +41,13 @@ def anisotropy_heatmap(Es_dict: dict[str, np.ndarray],
     idx = [f"{prefix}{i+1}" for i in range(ndim)]
     labelsize = min(8, 500 / ndim)  # shrink labels so every dimension still gets a tick
 
-    # Plot the heatmap with Es values
-    heatmap_df = pd.DataFrame(Es_dict, index=idx)
+    # Plot the heatmap with 1 - Es, the excess variance share: 0 when the dimension carries its
+    # isotropic share of the variance, higher the more it exceeds it. Negative values (below
+    # the isotropic share) are not tested, so they are clipped as in the index.
+    heatmap_df = 1 - pd.DataFrame(Es_dict, index=idx)
     plt.figure(figsize=figsize)
-    sns.heatmap(heatmap_df.T, cmap="Reds_r", cbar=True, linewidths=.5, xticklabels=1)
-    plt.title("Anisotropy scores across groups")
+    sns.heatmap(heatmap_df.T, cmap="Reds", vmin=0, cbar=True, linewidths=.5, xticklabels=1)
+    plt.title("Excess variance share per PC")
     plt.xticks(rotation=90, fontsize=labelsize)
     plt.tight_layout()
     plt.show()

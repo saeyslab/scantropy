@@ -1,0 +1,12 @@
+{# The four entries of the side panel, in the order of the (hidden) toctree in index.md #}
+{% set links = [("index", "Scantropy", ""), ("installation", "Installation", ""),
+                ("tutorials/intro", "Intro", "tutorials/"), ("autoapi/index", "API", "autoapi/")] %}
+<nav class="sidebar-links" aria-label="Main">
+  <ul>
+    {% for doc, label, prefix in links %}
+    <li{% if pagename == doc or (prefix and pagename.startswith(prefix)) %} class="current"{% endif %}>
+      <a href="{{ pathto(doc) }}">{{ label }}</a>
+    </li>
+    {% endfor %}
+  </ul>
+</nav>
