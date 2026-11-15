@@ -7,14 +7,14 @@ Please describe changes for every Pull Request
 * Added AnnData support (PR #8)
 * `workflows.py` module allow to run end-to-end scantropy pipeline on AnnData objects with few user-facing commands (PR #12)
 * Implemented scantropy modules/metamodules in `modules.py` (PR#18)
+* Remove Leiden multi-resolution analysis and module `cluster`(PR#22)
 
 ## Breaking Changes
 * `run_scantropy` is replaced by `compute_anisotropy`, which only tests the anisotropy. The feature correlations (`feat_associations` is dropped, `data_full` is now `layer`; `mask_var`, `min_nonzero_obs`, `min_nonzero_frac` and `min_std` keep their names) are computed by `compute_modules` (PR #21)
 * `quantify_anisotropy` is renamed `multi_resolution`, `.obs['anisotropy_score']` is renamed `.obs['anisotropy_index']`, and `compute_anisotropy_score` is renamed `compute_anisotropy_index` (PR #21)
 * `.uns['scantropy']['raw_correlations']` stores the `layer` instead of `data_full`, so objects saved with an earlier version have to be recomputed (PR #21)
-* The Leiden multi-resolution analysis is removed: `multiscale_anisotropy`, the `clustering` module, the `multi_resolution`, `resolution_min`, `resolution_max`, `resolution_levels`, `neighbors_key`, `key_added` and `return_details` parameters of `compute_anisotropy`, `.uns['scantropy']['test_result_by_group']`, and the `leidenalg`, `igraph` and `scikit-learn` dependencies. `groupby` is now required; to score cells without labels, cluster them first and pass the clusters as `groupby` (PR #22)
-* `.obs['anisotropy_index']` is now the anisotropy index of each cell's group, written by `compute_anisotropy` (and `group_anisotropy` on an AnnData object) (PR #22)
-* The anisotropy index weights each anisotropic dimension by its standard deviation across the dataset (normalised to the largest) instead of its variance, so indices computed with an earlier version are not comparable and stored `.uns['scantropy']['group_anisotropy']` scores have to be recomputed (PR #22)
+* The Leiden multi-resolution analysis is removed: the `clustering.py` module and all the functions and requirements related (e.g. knn in anndata) + the `leidenalg`, `igraph` and `scikit-learn` dependencies. `groupby` is now required; to score cells without labels, cluster them first and pass the clusters as `groupby` (PR #22)
+* The anisotropy index weights each anisotropic dimension by its standard deviation across the dataset (normalised to the largest) instead of its variance (PR #22)
 
 ## Minor Changes
 * Created .github folder and pull request template (PR #7)
