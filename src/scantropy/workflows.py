@@ -64,7 +64,7 @@ def compute_anisotropy(adata: anndata.AnnData,
 
     return None
 
-############### POSSIBLY DEPRECATE BELOW ###############
+
 def plot_genes(adata: anndata.AnnData,
                n: int = 20,
                group: str = 'all',
@@ -116,7 +116,7 @@ def plot_genes(adata: anndata.AnnData,
                      figsize=figsize,
                      show=show)
     return res
-####################################################################
+
 
 def compute_modules(adata: anndata.AnnData,
                n: int = 30,
@@ -165,7 +165,7 @@ def compute_modules(adata: anndata.AnnData,
         gene, between 4 and 25 in a side. Only used when `plot` is set.
     layer : str, optional
         Key in ``.layers`` where the full data is stored. If not specified, ``adata.X`` is used.
-        Expected to hold log-normalised values, matching the representation the PCA was computed
+        Expected to hold library size and log-normalised values, matching the representation the PCA was computed
         from before any per-feature scaling. Scaled data leaves the correlations unchanged but
         makes ``min_nonzero_obs``, ``min_nonzero_frac`` and ``min_std`` inert.
     mask_var : str or np.ndarray, optional
