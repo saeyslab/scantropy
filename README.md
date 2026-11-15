@@ -32,13 +32,10 @@ uv pip install git+https://github.com/LuLeom/scantropy.git@main
 ## Example
 
 ### With AnnData
-Scantropy requires having a pca (or batch-corrected pca) in a `.obsm` slot and a nearest neighbors distance matrix/graph (e.g. output of `sc.pp.neighbors`) in a `obsp` slot. For the full analysis, we recommend keeping the lognorm matrix in `.X` or stored in a `.layers` slot (which should be specified)
+Scantropy requires having a pca (or batch-corrected pca) in a `.obsm` slot and a column of group labels (e.g. cell types or clusters) in `.obs`. For the full analysis, we recommend keeping the lognorm matrix in `.X` or stored in a `.layers` slot (which should be specified)
 
 ```python
 import scantropy as scan
-
-# Per-cell anisotropy index only
-scan.compute_anisotropy(adata, multi_resolution=True)
 
 # Full workflow
 scan.compute_anisotropy(adata, groupby='cell_type')
@@ -52,15 +49,14 @@ scan.score_metamodules(adata, plot= True, basis='umap')
 
 ### With numpy array
 ```python
-from scantropy import multiscale_anisotropy, group_anisotropy
+from scantropy import group_anisotropy
 
-# Suppose `pca_matrix` is a numpy.ndarray in the shape (n_observations, n_pc).
-scores = multiscale_anisotropy(pca_matrix)
-
-# Suppose `group_array` is a 1-D numpy.ndarray containing labels for the
+# Suppose `pca_matrix` is a numpy.ndarray in the shape (n_observations, n_pc)
+# and `group_array` is a 1-D numpy.ndarray containing labels for the
 # observations in `pca_matrix`
 # by default it will plot the anisotropy heatmap
-group_scores = group_anisotropy(pca_matrix, group_array)
+results = group_anisotropy(pca_matrix, group_array)
+scores = results['scores']  # per-observation anisotropy index
 ```
 
 As the documentation is still a work in progress, please use ```help()``` to check function parameters.
@@ -73,7 +69,6 @@ help(scan.plot_genes)
 help(scan.score_modules)
 help(scan.compute_metamodules)
 help(scan.score_metamodules)
-help(scan.multiscale_anisotropy)
 help(scan.group_anisotropy)
 ```
 ## Copyright

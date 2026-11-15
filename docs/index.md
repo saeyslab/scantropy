@@ -35,8 +35,7 @@ All results are stored in the same AnnData object, so each step builds on the pr
 Scantropy works on an [AnnData](https://anndata.readthedocs.io) object preprocessed with [scanpy](https://scanpy.readthedocs.io):
 
 - a PCA in `adata.obsm['X_pca']` (or a batch-corrected one, passed with `pca_key`)
-- a neighbors graph built on that same PCA, e.g. with `scanpy.pp.neighbors(adata)`
-- a column in `adata.obs` with the groups to test, e.g. cell types (only for `groupby`)
+- a column in `adata.obs` with the groups to test, e.g. cell types (`groupby`)
 - the library-sized & log-normalised counts in `adata.X` or in a layer (for `compute_modules`)
 
 The [Intro](tutorials/intro) shows how to prepare all of this.
@@ -46,7 +45,7 @@ The [Intro](tutorials/intro) shows how to prepare all of this.
 ```python
 import scantropy as scan
 
-scan.compute_anisotropy(adata, groupby="cell_type", multi_resolution=True)
+scan.compute_anisotropy(adata, groupby="cell_type")
 scan.compute_modules(adata, layer="lognorm")
 scan.score_modules(adata, basis="umap")
 
