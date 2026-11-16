@@ -23,7 +23,8 @@ jobs:
           python-version: ${{ matrix.python }}
 
       - name: Install hatch
-        run: pip install hatch
+      - name: Install hatch and uv
+        run: pip install hatch uv
 
       - name: Run tests
         run: hatch run test.py${{ matrix.python }}:run
