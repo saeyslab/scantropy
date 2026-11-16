@@ -67,8 +67,8 @@ def group_anisotropy(data: np.ndarray | ad.AnnData,
     carries an equal share ``1/m`` of the variance. ``test_anisotropy`` returns
     ``Es[k]``, equal to 1 when dimension ``k`` carries exactly that share and
     dropping below 1 as it exceeds it. The ``rejected`` vector flags the dimensions that
-    exceed it beyond chance (FDR at ``alpha``). The anistropy index sums
-    ``1 - Es[k]`` over the flagged dimensions (rejected == True), each weighted by that dimension's
+    exceed it beyond chance (FDR at ``alpha``). The anisotropy index sums
+    ``1 - Es[k]`` (the excess variance) over the flagged dimensions (rejected == True), each weighted by that dimension's
     standard deviation across the whole dataset, divided by the largest such standard deviation to
     bound it in [0, 1]. Groups with fewer than 20 observations are not tested and score 0.
 

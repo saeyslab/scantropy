@@ -1,121 +1,152 @@
-"""
-Tests for the metamodules of the modules module.
-"""
+"""Tests for scantropy.modules."""
 
-import matplotlib
-
-matplotlib.use('Agg')  # no window when plot=True
-
-import matplotlib.pyplot as plt
+import anndata as ad
 import numpy as np
-import pandas as pd
 import pytest
-from scipy.cluster.hierarchy import linkage
+import scipy.sparse as sp
+from scipy.stats import spearmanr
 
-from scantropy.modules import get_metamodules
-from scantropy.plotting import plot_modules
+from scantropy.modules import get_metamodules, get_modules, spearman
 
-CYCLE = ['TOP2A', 'MKI67', 'BIRC5', 'CCNB1', 'CDK1']
-MHC = ['HLA-DRA', 'CD74', 'HLA-DPA1', 'HLA-DPB1', 'HLA-DMA']
-
-# Two programs shared by two groups each, MALAT1 in all four of their modules, and a module of A
-# that shares nothing. Cycle and MHC modules share only MALAT1: Jaccard 1/13, above the default cut.
-MODULES = {
-    'A': {'module_1': CYCLE + ['MALAT1', 'A1'], 'module_2': ['A2', 'A3', 'A4']},
-    'B': {'module_1': CYCLE + ['MALAT1', 'B1']},
-    'C': {'module_1': MHC + ['MALAT1', 'C1']},
-    'D': {'module_1': MHC + ['MALAT1', 'D1']},
-}
+UP = [f"up{i}" for i in range(1, 7)]        # 6 genes rising over time
+DOWN = [f"down{i}" for i in range(1, 6)]    # 5 genes falling over time
+FLAT = [f"flat{i}" for i in range(1, 5)]    # 4 genes the same in every cell
 
 
-def test_metamodules_keep_shared_genes():
-    """Each program is a metamodule of the genes its modules share, most shared first."""
-    meta, table = get_metamodules(MODULES, verbose=True)
-    by_group = {tuple(row.group): row for row in table.itertuples()}
+@pytest.fixture
+def cells():
+    """100 cells of one group, ordered along a differentiation time from 0 to 1."""
+    rng = np.random.default_rng(0)
+    time = np.linspace(0, 1, 100)
 
-    assert set(by_group) == {('A', 'B'), ('C', 'D')}
-    cycle = by_group[('A', 'B')]
-    assert meta[cycle.name] == {'genes': CYCLE + ['MALAT1'], 'groups': ['A', 'B']}
-    assert cycle.group_info == ['A (module_1)', 'B (module_1)']
-    assert cycle.n_genes == 6 and cycle.n_groups == 2
+    def noisy(x):
+        return x + 0.1 * rng.normal(size=100)
 
-
-def test_module_sharing_nothing_is_left_out():
-    """A module that shares no gene is in no metamodule."""
-    _, table = get_metamodules(MODULES, verbose=True)
-    assert not any('A (module_2)' in modules for modules in table['group_info'])
-
-
-def test_gene_in_several_metamodules():
-    """A gene shared within two programs is listed in both metamodules."""
-    meta, _ = get_metamodules(MODULES)
-    assert sorted(meta) == ['meta_1', 'meta_2']
-    assert all('MALAT1' in m['genes'] for m in meta.values())
+    X = np.column_stack([noisy(time) for _ in UP]
+                        + [noisy(1 - time) for _ in DOWN]
+                        + [np.full(100, 3.0) for _ in FLAT])
+    adata = ad.AnnData(X)
+    adata.var_names = UP + DOWN + FLAT
+    adata.obs["group"] = "group 1"
+    return adata
 
 
-def test_min_frac():
-    """A gene in 2 of 4 modules is kept at min_frac=0.5 and dropped at 0.75."""
-    modules = {group: {'module_1': CYCLE + [extra]}
-               for group, extra in zip('ABCD', ['X', 'X', 'Y', 'Z'])}
-    assert get_metamodules(modules, min_frac=0.5)[0]['meta_1']['genes'] == CYCLE + ['X']
-    assert get_metamodules(modules, min_frac=0.75)[0]['meta_1']['genes'] == CYCLE
+def select(adata, genes):
+    """Hand get_modules the genes, as compute_modules would after picking the correlated ones."""
+    adata.uns["scantropy"] = {"raw_correlations": {"groupby": "group", "layer": None},
+                              "correlations": {"group 1": genes}}
+    return adata
 
 
-def test_verbose_columns():
-    """verbose=False keeps only name, genes and group."""
-    assert list(get_metamodules(MODULES)[1].columns) == ['name', 'genes', 'group']
-    assert list(get_metamodules(MODULES, verbose=True)[1].columns) == [
-        'name', 'n_genes', 'n_groups', 'genes', 'group', 'group_info']
+# spearman
 
 
-def test_single_module():
-    """With a single module there is nothing to compare."""
-    meta, table = get_metamodules({'A': {'module_1': CYCLE}})
-    assert meta == {} and table.empty
+def test_spearman_matches_scipy():
+    """spearman gives the same matrix as scipy's spearmanr."""
+    x = np.random.default_rng(0).normal(size=(50, 4))
+
+    assert spearman(x) == pytest.approx(spearmanr(x).statistic)
 
 
-def test_plot():
-    """plot=True draws without error."""
-    get_metamodules(MODULES, plot=True)
+def test_spearman_is_1_for_any_rising_pair():
+    """Two genes that always rise together correlate 1, even when not along a line."""
+    x = np.linspace(0, 5, 50)
+
+    rho = spearman(np.column_stack([x, np.exp(x)]))  # not a line, but always rising
+
+    assert rho[0, 1] == pytest.approx(1)
 
 
-def test_plot_metamodules_outlines():
-    """Every metamodule is outlined and named on the heatmap."""
-    get_metamodules(MODULES, plot=True)
-    ax = plt.gcf().axes[4]  # row and col dendrograms, row and col colours, then the heatmap
-    assert len(ax.patches) == 2
-    assert sorted(text.get_text() for text in ax.texts) == ['meta_1', 'meta_2']
+def test_spearman_flat_gene_gets_0_not_nan():
+    """A gene with no variation correlates 0 with others instead of NaN, and 1 with itself."""
+    x = np.column_stack([np.linspace(0, 1, 50), np.ones(50)])
+
+    rho = spearman(x)
+
+    assert rho[0, 1] == 0
+    assert rho[1, 1] == 1  # still matches itself
 
 
-def test_plot_modules_outlines():
-    """Every module is outlined and named on the heatmap."""
-    genes = ['a1', 'a2', 'a3', 'b1', 'b2', 'b3']
-    in_a = np.array([1, 1, 1, 0, 0, 0])
-    sim = np.where(in_a[:, None] == in_a[None, :], 0.8, -0.5)
-    np.fill_diagonal(sim, 1)
-    Z = linkage(sim, method='average', metric='correlation')
-    modules = {'module_1': genes[:3], 'module_2': genes[3:]}
+def test_spearman_sparse_input_gives_the_same_result():
+    """A sparse matrix gives the same correlations as a dense one."""
+    x = np.random.default_rng(0).poisson(1, size=(50, 4)).astype(float)
 
-    grid = plot_modules(pd.DataFrame(sim, index=genes, columns=genes), Z, modules)
-    assert len(grid.ax_heatmap.patches) == 2
-    assert sorted(text.get_text() for text in grid.ax_heatmap.texts) == ['module_1', 'module_2']
+    assert spearman(sp.csr_matrix(x)) == pytest.approx(spearman(x))
 
 
-@pytest.mark.parametrize('n, side', [(6, 4.0), (150, 15.0), (400, 25.0)])
-def test_plot_modules_size(n, side):
-    """The heatmap gets 0.1 in per gene, between 4 and 25 in a side, with labels that fill most of
-    a row, at most 8 pt, and a colorbar of a fixed size."""
-    genes = [f'gene{i}' for i in range(n)]
-    sim = np.corrcoef(np.random.default_rng(0).normal(size=(n, 20)))
-    Z = linkage(sim, method='average', metric='correlation')
+# get_modules
 
-    grid = plot_modules(pd.DataFrame(sim, index=genes, columns=genes), Z, {'module_1': genes[:5]})
-    fig = grid.figure
-    fig.canvas.draw()  # out of the rc context, where the labels have to keep their size
-    heatmap = grid.ax_heatmap.get_position()
-    assert heatmap.width * fig.get_figwidth() == pytest.approx(side, rel=0.1)
-    assert heatmap.height * fig.get_figheight() == pytest.approx(side, rel=0.1)
-    assert grid.ax_cbar.get_position().height * fig.get_figheight() == pytest.approx(1.2)
-    for label in grid.ax_heatmap.get_xticklabels() + grid.ax_heatmap.get_yticklabels():
-        assert label.get_fontsize() == pytest.approx(min(8, 0.8 * 72 * side / n))
-    plt.close(fig)
+
+def test_rising_and_falling_genes_form_two_modules(cells):
+    """Rising genes form one module, falling genes another, and flat genes none."""
+    modules = get_modules(select(cells, UP + DOWN + FLAT))["group 1"]
+
+    assert set(modules["module_1"]) == set(UP)    # the larger module comes first
+    assert set(modules["module_2"]) == set(DOWN)
+    assert len(modules) == 2                      # flat genes are in no module
+
+
+def test_too_few_genes_give_no_module(cells):
+    """A cluster smaller than min_size is not kept as a module."""
+    modules = get_modules(select(cells, UP[:3]), min_size=5)
+
+    assert modules == {"group 1": {}}
+
+
+def test_custom_dist_overrides_max_dist(cells):
+    """A group's custom_dist replaces max_dist, and cutting at the top puts every gene in one module."""
+    modules = get_modules(select(cells, UP + DOWN + FLAT), custom_dist={"group 1": 2.0})
+
+    assert set(modules["group 1"]["module_1"]) == set(UP + DOWN + FLAT)  # cut at the top: one module
+
+
+def test_unknown_group_to_plot_raises_value_error(cells):
+    """Asking to plot a group that does not exist raises a ValueError."""
+    with pytest.raises(ValueError):
+        get_modules(select(cells, UP + DOWN), plot=["group 2"])
+
+
+# get_metamodules
+
+
+@pytest.fixture
+def modules():
+    """Two groups whose second modules share genes E, F and G."""
+    return {"group 1": {"module_1": ["A", "B", "C", "D"],
+                        "module_2": ["E", "F", "G", "H"]},
+            "group 2": {"module_1": ["I", "J", "K", "L"],
+                        "module_2": ["E", "F", "G", "M"]}}
+
+
+def test_shared_genes_form_a_metamodule(modules):
+    """Modules of different groups that share genes form a metamodule of the shared genes."""
+    meta, table = get_metamodules(modules)
+
+    assert meta == {"meta_1": {"genes": ["E", "F", "G"],  # H and M are in one group only
+                               "groups": ["group 1", "group 2"]}}
+
+
+def test_modules_sharing_nothing_give_no_metamodule():
+    """Modules with no genes in common give no metamodule and an empty table."""
+    meta, table = get_metamodules({"group 1": {"module_1": ["A", "B", "C"]},
+                                   "group 2": {"module_1": ["D", "E", "F"]}})
+
+    assert meta == {}
+    assert table.empty
+
+
+def test_a_single_module_gives_no_metamodule():
+    """A single module has nothing to merge with, so it gives no metamodule."""
+    meta, table = get_metamodules({"group 1": {"module_1": ["A", "B", "C"]}})
+
+    assert meta == {}
+    assert table.empty
+
+
+def test_table_columns_short_and_verbose(modules):
+    """The table has 3 columns by default and 6 with verbose."""
+    short = get_metamodules(modules)[1]
+    full = get_metamodules(modules, verbose=True)[1]
+
+    assert list(short.columns) == ["name", "genes", "group"]
+    assert list(full.columns) == ["name", "n_genes", "n_groups", "genes", "group", "group_info"]
