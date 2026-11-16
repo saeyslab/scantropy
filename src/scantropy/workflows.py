@@ -9,95 +9,49 @@ import numpy as np
 import pandas as pd
 import scanpy as sc
 
-from .anisotropy import group_anisotropy, multiscale_anisotropy
+from .anisotropy import group_anisotropy
 from .correlations import pearson_corr_coeff, top_corr
 from .modules import get_modules, get_metamodules
 from .plotting import plot_gene_by_dim, plot_scored_modules
 
 
 def compute_anisotropy(adata: anndata.AnnData,
-                       groupby: str | None = None,
+                       groupby: str,
                        alpha: float = 0.01,
                        pca_key: str = "X_pca",
-                       multi_resolution: bool = False,
-                       resolution_min: float = 1,
-                       resolution_max: float = 3,
-                       resolution_levels: int = 5,
-                       neighbors_key: str | None = None,
-                       key_added: str = "scantropy_leiden_res",
-                       return_details: bool = False,
                        plot: bool = True,
                        figsize: tuple[int, int] = (10, 6),
                        prefix: str = 'dim',
                        ) -> None:
-    """Test the anisotropy of the groups of an AnnData object and/or of its clusters across resolutions.
+    """Test the anisotropy of the groups of an AnnData object and score each cell with the anisotropy index of its group.
 
     Parameters
     ----------
     adata : anndata.AnnData
-        AnnData object containing a PCA representation in ``.obsm[pca_key]`` and a
-        precomputed neighbors graph in ``.obsp['connectivities']``.
-    groupby : str, optional
-        Key of the column in ``.obs`` holding categorical group labels. If not given,
-        only the multi-resolution analysis is run.
+        AnnData object containing a PCA representation in ``.obsm[pca_key]``.
+    groupby : str
+        Key of the column in ``.obs`` holding categorical group labels, e.g. cell types or clusters.
+        To score cells without labels, cluster them first (e.g. with ``sc.tl.leiden``) and pass the clusters.
     alpha : float, optional
         Significance level for the anisotropy test (default is 0.01).
     pca_key : str, optional
         Key in ``.obsm`` where the PCA representation is stored. Default is 'X_pca'.
-        Must match the representation the neighbors graph was built on.
-    multi_resolution : bool, optional
-        Whether to perform the multi-resolution anisotropy analysis. If False, ``groupby`` must be specified; the ``resolution_min``, ``resolution_max`` and ``resolution_levels``
-        parameters are ignored, ``return_details`` has no effect, and ``adata.obs['anisotropy_index']`` is not written.
-    resolution_min : float, optional
-        Minimum resolution parameter for leiden clustering. Default is 1. 
-    resolution_max : float, optional
-        Maximum resolution parameter for leiden clustering. Default is 3. 
-    resolution_levels : int, optional
-        Number of resolution levels between ``resolution_min`` and ``resolution_max``.
-        Default is 5.
-    neighbors_key : str, optional
-        Use neighbors connectivities as adjacency. If not specified, leiden looks at .obsp['connectivities'] for connectivities (default storage place for pp.neighbors). 
-        If specified, leiden looks at .obsp[.uns[neighbors_key]['connectivities_key']] for connectivities.
-    key_added : str, optional
-        Key in ``.obs`` where the leiden cluster labels are stored. Default is
-        'scantropy_leiden_res{res}', where {res} is the resolution parameter.
-    return_details : bool, optional
-        If True, store the per-resolution scores in
-        ``.uns['scantropy']['test_result_by_group']``. Default is False.
     plot : bool, optional
         If True, plot the group x dimension heatmap of the anisotropy test results.
-        Default is True. Only used when ``groupby`` is given.
+        Default is True.
     figsize : tuple[int, int], optional
         Size of the heatmap figure. Default is (10, 6). Only used when ``plot`` is True.
+    prefix : str, optional
+        Prefix for the dimension labels in the heatmap. Default is 'dim'.
 
     Returns
     -------
     None
-        Results are stored in ``adata``: per-observation indices in
-        ``.obs['anisotropy_index']`` (when ``multi_resolution`` is True) and group results in
+        Results are stored in ``adata``: per-observation indices (the index of each observation's group) in
+        ``.obs['anisotropy_index']`` and group results in
         ``.uns['scantropy']['group_anisotropy']``, together with the ``groupby`` and ``pca_key``
         they were computed with.
     """
-
-    if not multi_resolution and groupby is None:
-        raise ValueError("Either `multi_resolution` must be True, or `groupby` must be specified.")
-
-    if multi_resolution:
-        multiscale_anisotropy(adata,
-                            alpha=alpha,
-                            resolution_min=resolution_min,
-                            resolution_max=resolution_max,
-                            resolution_levels=resolution_levels,
-                            pca_key=pca_key,
-                            neighbors_key=neighbors_key,
-                            key_added=key_added,
-                            return_details=return_details)
-    else:
-        print("Skipping multi-resolution analysis, running only group-level analysis.")
-
-    if groupby is None:
-        warnings.warn("groups not specified, running only multi resolution analysis")
-        return None
 
     group_anisotropy(adata,
                      groupby=groupby,
@@ -110,7 +64,7 @@ def compute_anisotropy(adata: anndata.AnnData,
 
     return None
 
-############### POSSIBLY DEPRECATE BELOW ###############
+
 def plot_genes(adata: anndata.AnnData,
                n: int = 20,
                group: str = 'all',
@@ -162,7 +116,7 @@ def plot_genes(adata: anndata.AnnData,
                      figsize=figsize,
                      show=show)
     return res
-####################################################################
+
 
 def compute_modules(adata: anndata.AnnData,
                n: int = 30,
@@ -211,7 +165,7 @@ def compute_modules(adata: anndata.AnnData,
         gene, between 4 and 25 in a side. Only used when `plot` is set.
     layer : str, optional
         Key in ``.layers`` where the full data is stored. If not specified, ``adata.X`` is used.
-        Expected to hold log-normalised values, matching the representation the PCA was computed
+        Expected to hold library size and log-normalised values, matching the representation the PCA was computed
         from before any per-feature scaling. Scaled data leaves the correlations unchanged but
         makes ``min_nonzero_obs``, ``min_nonzero_frac`` and ``min_std`` inert.
     mask_var : str or np.ndarray, optional
