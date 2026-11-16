@@ -26,13 +26,15 @@ readme = {"file" = "README.md", "content-type" = "text/markdown"}
 classifiers = [
     "Development Status :: 2 - Pre-Alpha",
     "Intended Audience :: Science/Research",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
 ]
-# TODO: add keywords
-keywords = []
-# TODO: add dependencies
+keywords = ["single-cell", "scRNA-seq", "anisotropy", "gene modules", "scanpy"]
 dependencies = [
     "numpy>=1.26",
     "scipy>=1.11",
@@ -151,7 +153,7 @@ dependency-groups = [
 ]
 
 [[tool.hatch.envs.test.matrix]]
-python = ["3.11", "3.12", "3.13"]
+python = ["3.11", "3.12", "3.13", "3.14"]
 
 [tool.hatch.envs.test.scripts]
 run = "pytest {args:--cov=scantropy --cov-report=term-missing --cov-report=xml}"
