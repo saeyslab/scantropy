@@ -37,6 +37,7 @@ Please describe changes for every Pull Request
 * `figsize` parameter for the module and metamodule heatmaps, and `compute_modules(plot=...)` takes 'all' or a list of groups to plot only those (PR #19)
 * Implemented `score_modules` and `score_metamodules` (PR #19)
 * Added unit tests and `.github/workflows` file (PR #23)
+* Added python 3.14 to testing suite
 
 ## Bug fixes
 * `pearson_corr_coeff` returns a dict with keys 'correlations' and 'feature_names' instead of a tuple, which anndata cannot write: `adata.write_h5ad` failed on `.uns['scantropy']['raw_correlations']` (PR #17)
