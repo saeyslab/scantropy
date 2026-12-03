@@ -28,6 +28,7 @@ Please describe changes for every Pull Request
 * The anisotropy heatmap shows 1 - Es (the excess variance share per PC) instead of Es, and the multi-resolution result is called the anisotropy index instead of the anisotropy score (PR #21)
 * Docs: installation page, sidebar and theme tweaks, and unit tests for `modules.py` (PR #21)
 * README, docs, intro notebook and pipeline figure updated to the group-based anisotropy index (PR #22)
+* Added AI disclaimer and configure Read the Docs builds(PR #27)
 
 ## New Features
 * Implemented leiden clustering as default (PR #8)
