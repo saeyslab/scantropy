@@ -47,3 +47,5 @@ __all__ = [
     "score_modules",
     "score_metamodules",
 ]
+
+__version__ = "0.1.0"

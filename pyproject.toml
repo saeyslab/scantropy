@@ -4,7 +4,6 @@ requires = [ "hatchling" ]
 
 [project]
 name = "scantropy"
-version = "0.1.0"
 description = "Assess anisotropic dimensions on tabular data via a variance-based test."
 readme = "README.md"
 keywords = [ "anisotropy", "gene modules", "scanpy", "scRNA-seq", "single-cell" ]
@@ -30,6 +29,7 @@ classifiers = [
   "Topic :: Scientific/Engineering :: Bio-Informatics",
   "Typing :: Typed",
 ]
+dynamic = [ "version" ]
 dependencies = [
   "anndata>=0.9",
   "matplotlib>=3.6",
@@ -76,6 +76,7 @@ typecheck = [
 ]
 
 [tool.hatch]
+version.path = "src/scantropy/__init__.py"
 build.targets.wheel.packages = [ "src/scantropy" ]
 build.targets.sdist.exclude = [ "/docs", "/tests" ]
 # only Python packages (folders with __init__.py) go into the build, the package is in src/
