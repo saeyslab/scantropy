@@ -1,6 +1,6 @@
-"""
-Functions that help with plotting the anisotropy index and related visualizations.
-"""
+"""Functions that help with plotting the anisotropy index and related visualizations."""
+
+from typing import Any, Literal, overload
 
 import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap
@@ -63,6 +63,40 @@ def anisotropy_heatmap(Es_dict: dict[str, np.ndarray],
     plt.show()
 
     return None
+
+@overload
+def plot_gene_by_dim(corr_result: dict,
+                     rejected_dict: dict[str, np.ndarray],
+                     n: int = 20,
+                     group: str = 'all',
+                     prefix: str = 'dim',
+                     ncols: int = 3,
+                     figsize: tuple[float, float] | None = None,
+                     show: Literal[True] = True) -> None: ...
+
+
+@overload
+def plot_gene_by_dim(corr_result: dict,
+                     rejected_dict: dict[str, np.ndarray],
+                     n: int = 20,
+                     group: str = 'all',
+                     prefix: str = 'dim',
+                     ncols: int = 3,
+                     figsize: tuple[float, float] | None = None,
+                     *,
+                     show: Literal[False]) -> dict[str, Figure]: ...
+
+
+@overload
+def plot_gene_by_dim(corr_result: dict,
+                     rejected_dict: dict[str, np.ndarray],
+                     n: int = 20,
+                     group: str = 'all',
+                     prefix: str = 'dim',
+                     ncols: int = 3,
+                     figsize: tuple[float, float] | None = None,
+                     show: bool = True) -> dict[str, Figure] | None: ...
+
 
 def plot_gene_by_dim(corr_result: dict,
                      rejected_dict: dict[str, np.ndarray],
@@ -163,9 +197,9 @@ def plot_gene_by_dim(corr_result: dict,
         fig.add_artist(Rectangle((0, 0), 1, 1, transform=fig.transFigure,
                                  fill=False, ec='none'))
 
-        for ax, dim in zip(axes.ravel(), sorted(dims)):
+        for ax, dim in zip(axes.ravel(), sorted(dims), strict=False):  # the grid can have more axes than dims (NOTE: Luca, you should check this)
             # Sort ascending so the most negatively correlated feature sits at the bottom.
-            genes, vals = zip(*sorted(dims[dim], key=lambda item: item[1]))
+            genes, vals = zip(*sorted(dims[dim], key=lambda item: item[1]), strict=True)
             y = np.arange(len(genes))
             colors = np.where(np.asarray(vals) >= 0, "tab:blue", "tab:red")
 
@@ -208,7 +242,7 @@ def _outline_blocks(grid: ClusterGrid, blocks: dict[str, list[str]]) -> None:
         grid.ax_heatmap.text(start + size + 0.5 if right else start - 0.5,
                              start + 0.5 if right else start + size - 0.5,
                              name, fontsize=7, va='center', ha='left' if right else 'right',
-                             bbox=dict(fc='white', ec='none', pad=0.6, alpha=0.85))
+                             bbox={'fc': 'white', 'ec': 'none', 'pad': 0.6, 'alpha': 0.85})
 
 def _draw_cut(ax: plt.Axes, max_dist: float) -> None:
     """Draw the height at which the tree was cut on a row dendrogram, whose x axis holds the merge
@@ -242,10 +276,10 @@ def _clustermap_layout(labels: pd.Index,
     # The ratios are of the grid of axes, which leaves out the room for the labels, as (row, col):
     # the row dendrogram takes width, the col one height. cbar_pos is of the figure, and puts the
     # colorbar in the empty corner left of the legend.
-    size = dict(figsize=(fig_w, fig_h),
-                dendrogram_ratio=(BAND / grid_w, BAND / grid_h),
-                colors_ratio=(STRIP / grid_w, STRIP / grid_h),
-                cbar_pos=(0.2 / fig_w, 1 - 1.4 / fig_h, 0.15 / fig_w, 1.2 / fig_h))
+    size = {'figsize': (fig_w, fig_h),
+            'dendrogram_ratio': (BAND / grid_w, BAND / grid_h),
+            'colors_ratio': (STRIP / grid_w, STRIP / grid_h),
+            'cbar_pos': (0.2 / fig_w, 1 - 1.4 / fig_h, 0.15 / fig_w, 1.2 / fig_h)}
     rc = {'figure.dpi': 200, 'xtick.labelsize': labelsize, 'ytick.labelsize': labelsize}
     return size, rc
 
@@ -290,7 +324,8 @@ def plot_modules(sim: pd.DataFrame,
     The figure grows with the genes, 0.1 in per row and column with the heatmap between 4 and
     25 in a side, so that their names stay legible, unless `figsize` is given.
     """
-    color_of = {gene: color for color, genes in zip(MODULE_COLORS, modules.values()) for gene in genes}
+    # strict=False: the modules past the eighth get no colour (NOTE: Luca, you should check this)
+    color_of = {gene: color for color, genes in zip(MODULE_COLORS, modules.values(), strict=False) for gene in genes}
     colors = pd.Series([color_of.get(gene, UNASSIGNED_COLOR) for gene in sim.index],
                        index=sim.index, name='module')
     off_diag = np.abs(sim.to_numpy()[~np.eye(len(sim), dtype=bool)])
@@ -316,7 +351,7 @@ def plot_modules(sim: pd.DataFrame,
     legend_ax.clear()
     legend_ax.axis('off')
     handles = [Patch(color=color, label=f"{key} ({len(genes)}): {', '.join(genes[:3])}")
-               for color, (key, genes) in zip(MODULE_COLORS, modules.items())]
+               for color, (key, genes) in zip(MODULE_COLORS, modules.items(), strict=False)] # NOTE: Luca, you should check this
     legend_ax.legend(handles=handles, loc='center left', ncol=2, frameon=False, fontsize=7)
     # A fixed distance from the top, so the title stays clear of the legend in a large figure.
     grid.figure.suptitle(title, y=1 - 0.15 / grid.figure.get_figheight(), va='top')
@@ -363,7 +398,8 @@ def plot_metamodules(sim: pd.DataFrame,
     The figure grows with the modules, 0.1 in per row and column with the heatmap between 4 and
     25 in a side, so that their names stay legible, unless `figsize` is given.
     """
-    color_of = {module: color for color, modules in zip(MODULE_COLORS, metamodules['group_info'])
+    # strict=False: the metamodules past the eighth get no colour
+    color_of = {module: color for color, modules in zip(MODULE_COLORS, metamodules['group_info'], strict=False) # NOTE: Luca, you should check this
                 for module in modules}
     colors = pd.Series([color_of.get(module, UNASSIGNED_COLOR) for module in sim.index],
                        index=sim.index, name='metamodule')
@@ -378,7 +414,7 @@ def plot_metamodules(sim: pd.DataFrame,
     grid.ax_heatmap.tick_params(length=0)
     grid.ax_cbar.tick_params(labelsize=7)  # the rc parameters sized its ticks like the modules
     grid.ax_heatmap.set(xlabel='', ylabel='')
-    _outline_blocks(grid, dict(zip(metamodules['name'], metamodules['group_info'])))
+    _outline_blocks(grid, dict(zip(metamodules['name'], metamodules['group_info'], strict=True)))
 
     # The row dendrogram has the merge heights on its x axis, so the cut is a vertical line there.
     if max_dist is not None:
@@ -390,7 +426,7 @@ def plot_metamodules(sim: pd.DataFrame,
     legend_ax.clear()
     legend_ax.axis('off')
     handles = [Patch(color=color, label=f"{name} ({len(genes)}): {', '.join(genes[:3])}")
-               for color, name, genes in zip(MODULE_COLORS, metamodules['name'], metamodules['genes'])]
+               for color, name, genes in zip(MODULE_COLORS, metamodules['name'], metamodules['genes'], strict=False)] # NOTE: Luca, you should check this
     legend_ax.legend(handles=handles, loc='center left', ncol=2, frameon=False, fontsize=7)
     # A fixed distance from the top, so the title stays clear of the legend in a large figure.
     grid.figure.suptitle(title, y=1 - 0.15 / grid.figure.get_figheight(), va='top')
@@ -400,7 +436,7 @@ def plot_scored_modules(adata: ad.AnnData,
                         keys: list[str],
                         basis: str,
                         ncols: int = 3,
-                        **kwargs) -> None:
+                        **kwargs: Any) -> None:
     """Plot module scores from ``.obs`` on an embedding, one panel per score, `ncols` per row.
 
     Each panel is titled with its ``.obs`` key, 'group module_k'. Cells with a NaN score (the

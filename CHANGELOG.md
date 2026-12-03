@@ -29,6 +29,7 @@ Please describe changes for every Pull Request
 * Docs: installation page, sidebar and theme tweaks, and unit tests for `modules.py` (PR #21)
 * README, docs, intro notebook and pipeline figure updated to the group-based anisotropy index (PR #22)
 * Set up the scverse cookiecutter template: `pyproject.toml` in the template layout (hatch-test matrix, ruff, mypy, prek), pre-commit hooks, GitHub workflows (tests with codecov, build check, PyPI release, autofix.ci), dependabot, issue templates, Read the Docs configuration (`hatch run docs:build`), editor settings and `.cruft.json`; the `test`/`build` hatch environments are replaced by `hatch test` and `hatch build`, the `docs` dependency group is renamed `doc`
+* Type checking with mypy passes, including the tests (every function is annotated): new `scantropy.typing` module with the `Matrix` type (a numpy array or a CSR/CSC sparse matrix or array), overloads give `group_anisotropy` and `plot_gene_by_dim` exact return types, and `compute_modules`, `score_modules` and `score_metamodules` raise a TypeError for an unsupported `.X`/layer (e.g. None, COO, dask) or a lazily loaded `.obs`; warnings point at the caller's line (`stacklevel=2`)
 
 ## New Features
 * Implemented leiden clustering as default (PR #8)

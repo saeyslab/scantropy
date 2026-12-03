@@ -157,6 +157,11 @@ lint.pydocstyle.convention = "numpy"
 
 [tool.mypy]
 files = [ "src", "tests" ]
+# every function (also private ones and tests) annotates all its arguments and its return type, otherwise mypy
+# doesn't check its body
+disallow_untyped_defs = true
+# report a `# type: ignore` that is no longer needed
+warn_unused_ignores = true
 # scanpy, seaborn and statsmodels have no type stubs
 disable_error_code = [ "import-untyped" ]
 

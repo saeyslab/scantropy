@@ -3,6 +3,8 @@ Functions for computing anisotropy indices for each observation in a dataset,
 from pre-defined groups of observations based on a categorical variable.
 """
 
+from typing import Any, overload
+
 from .core import test_anisotropy
 import numpy as np
 import anndata as ad
@@ -10,8 +12,47 @@ import anndata as ad
 def compute_anisotropy_index(var_weight: np.ndarray,
                              Es: np.ndarray,
                              rejected: np.ndarray) -> float:
-    var_weight = np.sqrt(var_weight / var_weight.max())  # standard deviations, normalised to [0, 1]
+    """Anisotropy index of a group: the excess variance share of its anisotropic dimensions.
+
+    Parameters
+    ----------
+    var_weight : np.ndarray
+        Variance of each dimension across the whole dataset, of shape (n_dims,).
+    Es : np.ndarray
+        E-statistic of each dimension in the group, as returned by `test_anisotropy`, of shape (n_dims,).
+    rejected : np.ndarray
+        Boolean array of shape (n_dims,) flagging the anisotropic dimensions of the group.
+
+    Returns
+    -------
+    float
+        The sum of ``1 - Es`` (clipped at 0) over the anisotropic dimensions, each weighted by its standard
+        deviation across the dataset divided by the largest one. 0 when no dimension is anisotropic.
+    """
+    var_weight =np.sqrt(var_weight / var_weight.max())  # standard deviations, normalised to [0, 1]
     return float(np.sum(var_weight[rejected] * np.maximum(1 - Es[rejected], 0)))
+
+
+@overload
+def group_anisotropy(data: np.ndarray,
+                     groupby: np.ndarray,
+                     alpha: float = 0.01,
+                     pca_key: str = "X_pca",
+                     plot: bool = True,
+                     figsize: tuple[int, int] = (10, 6),
+                     prefix: str = 'dim'
+                     ) -> dict[str, Any]: ...
+
+
+@overload
+def group_anisotropy(data: ad.AnnData,
+                     groupby: str,
+                     alpha: float = 0.01,
+                     pca_key: str = "X_pca",
+                     plot: bool = True,
+                     figsize: tuple[int, int] = (10, 6),
+                     prefix: str = 'dim'
+                     ) -> None: ...
 
 
 def group_anisotropy(data: np.ndarray | ad.AnnData,
@@ -21,7 +62,7 @@ def group_anisotropy(data: np.ndarray | ad.AnnData,
                      plot: bool = True,
                      figsize: tuple[int, int] = (10, 6),
                      prefix: str = 'dim'
-                     ) -> None | dict:
+                     ) -> dict[str, Any] | None:
     """Compute anisotropy indices for pre-defined groups of observations based on a categorical variable.
 
     Parameters

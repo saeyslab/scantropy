@@ -3,10 +3,11 @@
 import typing
 import warnings
 import numpy as np
-import scipy as sp
+
+from .typing import Matrix
 
 def pearson_corr_coeff(data_reduced: np.ndarray,
-                      data_full: np.ndarray | sp.sparse.spmatrix,
+                      data_full: Matrix,
                       groupby: np.ndarray,
                       feature_names: np.ndarray,
                       mask_var: np.ndarray | None = None,
@@ -26,7 +27,7 @@ def pearson_corr_coeff(data_reduced: np.ndarray,
     ----------
     data_reduced : np.ndarray
         Reduced data array of shape (n_obs, n_reduced_features).
-    data_full : np.ndarray | sp.sparse.spmatrix
+    data_full : np.ndarray or scipy CSR/CSC sparse matrix or array
         Full data array of shape (n_obs, n_full_features) from which the reduced data was derived.
         Can be dense or sparse. Expected to hold log-normalised values: the representation
         `data_reduced` was computed from, before any per-feature scaling. Per-feature scaling
@@ -110,12 +111,12 @@ def pearson_corr_coeff(data_reduced: np.ndarray,
 
     # The sparsity thresholds count zeros and min_std is on the scale of the data, so centered or
     # scaled input silently defeats both. Negative values are the tell-tale sign.
-    if sp.sparse.issparse(data_full):
-        data_min = np.min(data_full.data) if data_full.data.size else 0.0
+    if isinstance(data_full, np.ndarray):
+        data_min = float(np.min(data_full))
     else:
-        data_min = np.min(data_full)
+        data_min = float(np.min(data_full.data)) if data_full.data.size else 0.0
     if data_min < 0:
-        warnings.warn("data_full holds negative values, so it looks centered or scaled. The correlations are unaffected, but the zeros that min_nonzero_obs and min_nonzero_frac count are gone and min_std is no longer on the scale of the data, so the QC will filter almost nothing. Pass the log-normalised, unscaled matrix to avoid this warning.")
+        warnings.warn("data_full holds negative values, so it looks centered or scaled. The correlations are unaffected, but the zeros that min_nonzero_obs and min_nonzero_frac count are gone and min_std is no longer on the scale of the data, so the QC will filter almost nothing. Pass the log-normalised, unscaled matrix to avoid this warning.", stacklevel=2)
 
     correlations = {}
 
@@ -124,7 +125,7 @@ def pearson_corr_coeff(data_reduced: np.ndarray,
         n_obs_group = int(mask.sum())
 
         if n_obs_group < 10:
-            warnings.warn(f"Group {str(group_name)!r} has {n_obs_group} observation(s); correlations are undefined/not reliable so they are set to 0.")
+            warnings.warn(f"Group {str(group_name)!r} has {n_obs_group} observation(s); correlations are undefined/not reliable so they are set to 0.", stacklevel=2)
             correlations[group_name] = np.zeros((data_full.shape[1], data_reduced.shape[1]), dtype=float)
             continue
 
@@ -135,11 +136,10 @@ def pearson_corr_coeff(data_reduced: np.ndarray,
         dim_std = dim_centered.std(0, ddof=1)                           # per-reduced-dim std, (n_reduced_features,)
 
         feat_mean = np.asarray(feat_by_obs.mean(axis=1)).ravel()        # per-feature mean across obs (sparse-aware)
-        if sp.sparse.issparse(feat_by_obs):
-            feat_by_obs_sparse = typing.cast(sp.sparse.spmatrix, feat_by_obs)
-            feat_sq_mean = np.asarray(feat_by_obs_sparse.multiply(feat_by_obs_sparse).mean(axis=1)).ravel()
-        else:
+        if isinstance(feat_by_obs, np.ndarray):
             feat_sq_mean = np.asarray((feat_by_obs ** 2).mean(axis=1)).ravel()
+        else:
+            feat_sq_mean = np.asarray(feat_by_obs.multiply(feat_by_obs).mean(axis=1)).ravel()
         feat_var = feat_sq_mean - feat_mean**2                                      # per-feature variance (sparse-aware)
         feat_std = np.sqrt(np.clip(feat_var * n_obs_group/(n_obs_group-1), 0, None))  # per-feature sd, ddof=1
 
@@ -156,10 +156,11 @@ def pearson_corr_coeff(data_reduced: np.ndarray,
         feat_dim_corr = np.round(feat_dim_corr, 3)
 
         # QC: zero correlations for low-variance and overly-sparse features
-        if sp.sparse.issparse(feat_by_obs):
-            n_nonzero = np.asarray((feat_by_obs != 0).sum(axis=1)).ravel()
-        else:
+        if isinstance(feat_by_obs, np.ndarray):
             n_nonzero = np.count_nonzero(feat_by_obs, axis=1)
+        else:
+            # astype(bool) turns explicitly stored zeros into False, so they aren't counted
+            n_nonzero = np.asarray(feat_by_obs.astype(bool).sum(axis=1, dtype=np.int64)).ravel()
         min_nonzero = max(min_nonzero_obs, int(np.ceil(min_nonzero_frac * n_obs_group)))
         bad_features = (feat_std < min_std) | (n_nonzero < min_nonzero)
 
@@ -171,7 +172,7 @@ def pearson_corr_coeff(data_reduced: np.ndarray,
             warnings.warn(f"QC masked all {bad_features.size} features in group "
                           f"{str(group_name)!r}: none is non-zero in at least {min_nonzero} "
                           f"of its {n_obs_group} observations with a standard deviation "
-                          f"of at least {min_std}")
+                          f"of at least {min_std}", stacklevel=2)
 
         correlations[group_name] = np.asarray(feat_dim_corr)
 
@@ -207,15 +208,15 @@ def top_corr_by_dim(corr_result: dict[str, typing.Any],
         (feature_name, correlation) tuples, ordered by decreasing absolute correlation.
     """
     correlations, feature_names = corr_result['correlations'], corr_result['feature_names']
-    top_corr = {}
+    top_corr: dict[str, dict[int, list[tuple[str, float]]]] = {}
 
     for group, corr in correlations.items():
         top_corr[group] = {}
 
         for dim in np.flatnonzero(rejected_dict[group]):
             dim_corr = corr[:, dim]
-            top_idx = np.argsort(-np.abs(dim_corr), kind='stable')[:n]  
-            top_corr[group][int(dim)] = list(zip(feature_names[top_idx], dim_corr[top_idx]))
+            top_idx = np.argsort(-np.abs(dim_corr), kind='stable')[:n]
+            top_corr[group][int(dim)] = list(zip(feature_names[top_idx], dim_corr[top_idx], strict=True))
 
     return top_corr
 
@@ -254,17 +255,17 @@ def top_corr(corr_result: dict[str, typing.Any],
         each listed once and sorted alphabetically.
     """
     correlations, feature_names = corr_result['correlations'], corr_result['feature_names']
-    top_corr = {}
+    top_corr: dict[str, list[str]] = {}
 
     for group, corr in correlations.items():
-        top_corr[group] = set()
+        selected: set[str] = set()
 
         for dim in np.flatnonzero(rejected_dict[group]):
             abs_corr = np.abs(corr[:, dim])
             top_idx = np.argsort(-abs_corr, kind='stable')[:n]
             top_idx = top_idx[abs_corr[top_idx] >= threshold]
-            top_corr[group].update(str(name) for name in feature_names[top_idx])
+            selected.update(str(name) for name in feature_names[top_idx])
 
-        top_corr[group] = sorted(top_corr[group])
+        top_corr[group] = sorted(selected)
 
     return top_corr

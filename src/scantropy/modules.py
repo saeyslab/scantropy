@@ -7,22 +7,22 @@ import anndata
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import scipy as sp
 from scipy.cluster.hierarchy import fcluster, linkage
 from scipy.spatial.distance import pdist, squareform
 from scipy.stats import rankdata
 
 from .plotting import plot_metamodules, plot_modules
+from .typing import Matrix, _as_matrix
 
 
-def spearman(X: np.ndarray | sp.sparse.spmatrix) -> np.ndarray:
+def spearman(X: Matrix) -> np.ndarray:
     """Spearman correlation between the columns (genes) of X, an (n_obs, n_genes) matrix.
 
     Returns the same (n_genes, n_genes) matrix as `np.corrcoef(X, rowvar=False)`, but computed
     on each gene's ranks across the cells, so it measures monotonic rather than linear
     association. Genes constant across the cells get 0 instead of NaN, and 1 on the diagonal.
     """
-    X = X.toarray() if sp.sparse.issparse(X) else np.asarray(X)
+    X = np.asarray(X) if isinstance(X, np.ndarray) else X.toarray()
     with np.errstate(invalid='ignore', divide='ignore'):
         rho = np.corrcoef(rankdata(X, axis=0), rowvar=False)
     rho = np.nan_to_num(rho)  # a gene constant in the group has no correlation
@@ -100,7 +100,7 @@ def get_modules(adata: anndata.AnnData,
     if unknown:
         raise ValueError(f"Unknown group(s) {sorted(unknown)} in `plot`. Available groups: {sorted(groups)}")
 
-    modules = {}
+    modules: dict[str, dict[str, list[str]]] = {}
     for group, genes in adata.uns['scantropy']['correlations'].items():
         genes = np.asarray(genes)
         modules[group] = {}
@@ -110,7 +110,8 @@ def get_modules(adata: anndata.AnnData,
             continue
 
         sub = adata[labels == str(group), genes]
-        sim = spearman(sub.X if layer is None else sub.layers[layer])  # similarity matrix
+        sim = spearman(_as_matrix(sub.X if layer is None else sub.layers[layer],
+                                  "adata.X" if layer is None else f"adata.layers[{layer!r}]"))  # similarity matrix
 
         # sim holds the raw correlations: the feature × feature Spearman ρ matrix. The profiles are its rows.
         # sim[i, j] = Spearman ρ of features i, j; sim[i, :] = i's profile.
@@ -249,5 +250,5 @@ def get_metamodules(modules: dict[str, dict[str, list[str]]],
         plt.show()
 
     metamodules = {name: {'genes': genes, 'groups': group}
-                   for name, genes, group in zip(table['name'], table['genes'], table['group'])}
+                   for name, genes, group in zip(table['name'], table['genes'], table['group'], strict=True)}
     return metamodules, table if verbose else table[['name', 'genes', 'group']]

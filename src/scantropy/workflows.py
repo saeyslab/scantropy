@@ -1,8 +1,7 @@
-"""
-User facing module for the workflow of the scantropy package.
-"""
+"""User facing module for the workflow of the scantropy package."""
 
 import warnings
+from typing import Any
 
 import anndata
 import numpy as np
@@ -13,6 +12,16 @@ from .anisotropy import group_anisotropy
 from .correlations import pearson_corr_coeff, top_corr
 from .modules import get_modules, get_metamodules
 from .plotting import plot_gene_by_dim, plot_scored_modules
+from .typing import _as_matrix
+
+
+def _obs(adata: anndata.AnnData) -> pd.DataFrame:
+    # anndata annotates .obs as a DataFrame or a Dataset2D, which is only used for lazily loaded objects
+    obs = adata.obs
+    if not isinstance(obs, pd.DataFrame):
+        raise TypeError(f"adata.obs should be a pandas DataFrame (lazily loaded AnnData objects aren't supported), "
+                        f"was {type(obs)}")
+    return obs
 
 
 def compute_anisotropy(adata: anndata.AnnData,
@@ -196,7 +205,7 @@ def compute_modules(adata: anndata.AnnData,
 
     if layer is None:
         warnings.warn("Using adata.X to compute correlations. A log-normalised & unscaled matrix is expected, matching the representation the PCA was computed from: scaled data leaves the correlations unchanged but makes the sparsity and variance QC inert." \
-        " Set the `layer` parameter to a `.layers` key to pick a different representation or ensure that `adata.X` is a log-normalised & unscaled matrix.")
+        " Set the `layer` parameter to a `.layers` key to pick a different representation or ensure that `adata.X` is a log-normalised & unscaled matrix.", stacklevel=2)
     if isinstance(mask_var, str):
         if mask_var not in adata.var.columns:
             raise ValueError(f"mask_var {mask_var!r} is not a column of adata.var. "
@@ -205,8 +214,9 @@ def compute_modules(adata: anndata.AnnData,
 
     groupby, pca_key = (adata.uns['scantropy']['group_anisotropy'][key] for key in ('groupby', 'pca_key'))
     raw = pearson_corr_coeff(
-        data_reduced=adata.obsm[pca_key],
-        data_full=adata.layers[layer] if layer is not None else adata.X,
+        data_reduced=np.asarray(adata.obsm[pca_key]),
+        data_full=_as_matrix(adata.layers[layer] if layer is not None else adata.X,
+                             f"adata.layers[{layer!r}]" if layer is not None else "adata.X"),
         groupby=adata.obs[groupby].to_numpy(),
         feature_names=adata.var_names.to_numpy(),
         mask_var=mask_var,
@@ -300,7 +310,7 @@ def score_modules(adata: anndata.AnnData,
                   cmap: str = 'Blues',
                   vmax: str = 'p99',
                   keep: bool = False,
-                  **kwargs) -> None:
+                  **kwargs: Any) -> None:
     """Score every cell on the modules of the given groups with `sc.tl.score_genes`.
 
     Requires `compute_modules`. Scores are computed on the matrix the modules were built from,
@@ -342,13 +352,14 @@ def score_modules(adata: anndata.AnnData,
     """
     if 'scantropy' not in adata.uns or 'modules' not in adata.uns['scantropy']:
         raise ValueError("adata.uns['scantropy']['modules'] not found. Run `compute_modules` first.")
-    if plot and basis is None:
-        raise ValueError(f"`basis` is required when `plot` is True. Available bases: {list(adata.obsm)}")
-    if plot and basis not in adata.obsm and f'X_{basis}' not in adata.obsm:  # fail before .obs is touched
-        raise ValueError(f"Basis {basis!r} not found in adata.obsm. Available bases: {list(adata.obsm)}")
+    if plot:
+        if basis is None:
+            raise ValueError(f"`basis` is required when `plot` is True. Available bases: {list(adata.obsm)}")
+        if basis not in adata.obsm and f'X_{basis}' not in adata.obsm:  # fail before .obs is touched
+            raise ValueError(f"Basis {basis!r} not found in adata.obsm. Available bases: {list(adata.obsm)}")
 
     raw = adata.uns['scantropy']['raw_correlations']  # the groupby and layer the modules were built from
-    labels = adata.obs[raw['groupby']].astype(str).to_numpy()
+    labels = _obs(adata)[raw['groupby']].astype(str).to_numpy()
     modules = {str(group): mods for group, mods in adata.uns['scantropy']['modules'].items()}
 
     if isinstance(groups, str):
@@ -368,14 +379,14 @@ def score_modules(adata: anndata.AnnData,
             sc.tl.score_genes(adata, [str(gene) for gene in genes],  # read back from .h5ad as np.str_
                               score_name=key, layer=raw.get('layer'), use_raw=False)
             if mask_others:
-                adata.obs.loc[labels != group, key] = np.nan
+                _obs(adata).loc[labels != group, key] = np.nan
             keys.append(key)
 
     if plot and keys:
-        plot_scored_modules(adata, keys, basis=basis, ncols=ncols, cmap=cmap, vmax=vmax, **kwargs)
+        plot_scored_modules(adata, keys, basis=basis, ncols=ncols, cmap=cmap, vmax=vmax, **kwargs)  # type: ignore[arg-type] # basis is checked when plot is True
 
     if not keep:
-        adata.obs.drop(columns=keys, inplace=True)
+        _obs(adata).drop(columns=keys, inplace=True)
 
     return None
 
@@ -388,7 +399,7 @@ def score_metamodules(adata: anndata.AnnData,
                       cmap: str = 'Reds',
                       vmax: str = 'p99',
                       keep: bool = False,
-                      **kwargs) -> None:
+                      **kwargs: Any) -> None:
     """Score every cell on the given metamodules with `sc.tl.score_genes`.
 
     Requires `compute_metamodules`. As in `score_modules`, scores are computed on the ``layer``
@@ -428,13 +439,14 @@ def score_metamodules(adata: anndata.AnnData,
     """
     if 'scantropy' not in adata.uns or 'metamodules' not in adata.uns['scantropy']:
         raise ValueError("adata.uns['scantropy']['metamodules'] not found. Run `compute_metamodules` first.")
-    if plot and basis is None:
-        raise ValueError(f"`basis` is required when `plot` is True. Available bases: {list(adata.obsm)}")
-    if plot and basis not in adata.obsm and f'X_{basis}' not in adata.obsm:  # fail before .obs is touched
-        raise ValueError(f"Basis {basis!r} not found in adata.obsm. Available bases: {list(adata.obsm)}")
+    if plot:
+        if basis is None:
+            raise ValueError(f"`basis` is required when `plot` is True. Available bases: {list(adata.obsm)}")
+        if basis not in adata.obsm and f'X_{basis}' not in adata.obsm:  # fail before .obs is touched
+            raise ValueError(f"Basis {basis!r} not found in adata.obsm. Available bases: {list(adata.obsm)}")
 
     raw = adata.uns['scantropy']['raw_correlations']  # the groupby and layer the modules were built from
-    labels = adata.obs[raw['groupby']].astype(str).to_numpy()
+    labels = _obs(adata)[raw['groupby']].astype(str).to_numpy()
     stored = adata.uns['scantropy']['metamodules']
     if not stored:
         print("No metamodules, nothing to score")
@@ -451,12 +463,12 @@ def score_metamodules(adata: anndata.AnnData,
                           score_name=name, layer=raw.get('layer'), use_raw=False)
         if mask_others:
             groups = [str(group) for group in stored[name]['groups']]
-            adata.obs.loc[~np.isin(labels, groups), name] = np.nan
+            _obs(adata).loc[~np.isin(labels, groups), name] = np.nan
 
     if plot:
-        plot_scored_modules(adata, metamodules, basis=basis, ncols=ncols, cmap=cmap, vmax=vmax, **kwargs)
+        plot_scored_modules(adata, metamodules, basis=basis, ncols=ncols, cmap=cmap, vmax=vmax, **kwargs)  # type: ignore[arg-type] # basis is checked when plot is True
 
     if not keep:
-        adata.obs.drop(columns=metamodules, inplace=True)
+        _obs(adata).drop(columns=metamodules, inplace=True)
 
     return None
