@@ -27,8 +27,23 @@ Add a docstring here for the init module.
 This might include a very brief description of the package,
 its purpose, and any important notes.
 """
-from .workflows import compute_anisotropy, plot_genes, compute_modules, compute_metamodules, score_modules, score_metamodules
-from .anisotropy import group_anisotropy
 
-__all__ = ["compute_anisotropy", "plot_genes", "group_anisotropy",
-           "compute_modules", "compute_metamodules", "score_modules", "score_metamodules"]
+from .anisotropy import group_anisotropy
+from .workflows import (
+    compute_anisotropy,
+    compute_metamodules,
+    compute_modules,
+    plot_genes,
+    score_metamodules,
+    score_modules,
+)
+
+__all__ = [
+    "compute_anisotropy",
+    "plot_genes",
+    "group_anisotropy",
+    "compute_modules",
+    "compute_metamodules",
+    "score_modules",
+    "score_metamodules",
+]

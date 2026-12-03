@@ -11,12 +11,17 @@ import numpy as np
 import pytest
 import scanpy as sc
 
-from scantropy.workflows import (compute_anisotropy, compute_metamodules, compute_modules,
-                                 score_metamodules, score_modules)
+from scantropy.workflows import (
+    compute_anisotropy,
+    compute_metamodules,
+    compute_modules,
+    score_metamodules,
+    score_modules,
+)
 
-UP = [f"up{i}" for i in range(1, 7)]        # 6 genes rising over time
-DOWN = [f"down{i}" for i in range(1, 6)]    # 5 genes falling over time
-FLAT = [f"flat{i}" for i in range(1, 51)]   # 50 genes the same in every cell, each at its own level
+UP = [f"up{i}" for i in range(1, 7)]  # 6 genes rising over time
+DOWN = [f"down{i}" for i in range(1, 6)]  # 5 genes falling over time
+FLAT = [f"flat{i}" for i in range(1, 51)]  # 50 genes the same in every cell, each at its own level
 
 
 @pytest.fixture
@@ -34,9 +39,11 @@ def cells() -> ad.AnnData:
         return 1 + x + 0.1 * rng.normal(size=100)  # 1 + keeps it positive, like log expression
 
     def group(trend: np.ndarray) -> np.ndarray:
-        return np.column_stack([noisy(trend) for _ in UP]
-                               + [noisy(1 - trend) for _ in DOWN]
-                               + [np.full(100, level) for level in np.linspace(0, 3, len(FLAT))])
+        return np.column_stack(
+            [noisy(trend) for _ in UP]
+            + [noisy(1 - trend) for _ in DOWN]
+            + [np.full(100, level) for level in np.linspace(0, 3, len(FLAT))]
+        )
 
     X = np.vstack([group(time), group(time), group(rest)])
     adata = ad.AnnData(X)

@@ -10,7 +10,7 @@ import scanpy as sc
 
 from .anisotropy import group_anisotropy
 from .correlations import pearson_corr_coeff, top_corr
-from .modules import get_modules, get_metamodules
+from .modules import get_metamodules, get_modules
 from .plotting import plot_gene_by_dim, plot_scored_modules
 from .typing import _as_matrix
 
@@ -19,19 +19,21 @@ def _obs(adata: anndata.AnnData) -> pd.DataFrame:
     # anndata annotates .obs as a DataFrame or a Dataset2D, which is only used for lazily loaded objects
     obs = adata.obs
     if not isinstance(obs, pd.DataFrame):
-        raise TypeError(f"adata.obs should be a pandas DataFrame (lazily loaded AnnData objects aren't supported), "
-                        f"was {type(obs)}")
+        raise TypeError(
+            f"adata.obs should be a pandas DataFrame (lazily loaded AnnData objects aren't supported), was {type(obs)}"
+        )
     return obs
 
 
-def compute_anisotropy(adata: anndata.AnnData,
-                       groupby: str,
-                       alpha: float = 0.01,
-                       pca_key: str = "X_pca",
-                       plot: bool = True,
-                       figsize: tuple[int, int] = (10, 6),
-                       prefix: str = 'dim',
-                       ) -> None:
+def compute_anisotropy(
+    adata: anndata.AnnData,
+    groupby: str,
+    alpha: float = 0.01,
+    pca_key: str = "X_pca",
+    plot: bool = True,
+    figsize: tuple[int, int] = (10, 6),
+    prefix: str = "dim",
+) -> None:
     """Test the anisotropy of the groups of an AnnData object and score each cell with the anisotropy index of its group.
 
     Parameters
@@ -61,28 +63,25 @@ def compute_anisotropy(adata: anndata.AnnData,
         ``.uns['scantropy']['group_anisotropy']``, together with the ``groupby`` and ``pca_key``
         they were computed with.
     """
-
-    group_anisotropy(adata,
-                     groupby=groupby,
-                     alpha=alpha,
-                     pca_key=pca_key,
-                     plot=plot,
-                     figsize=figsize,
-                     prefix=prefix)
-    adata.uns['scantropy']['group_anisotropy'].update(groupby=groupby, pca_key=pca_key)  # so `compute_modules` reads the same cells and PCA
+    group_anisotropy(adata, groupby=groupby, alpha=alpha, pca_key=pca_key, plot=plot, figsize=figsize, prefix=prefix)
+    adata.uns["scantropy"]["group_anisotropy"].update(
+        groupby=groupby, pca_key=pca_key
+    )  # so `compute_modules` reads the same cells and PCA
 
     return None
 
 
-def plot_genes(adata: anndata.AnnData,
-               n: int = 20,
-               group: str = 'all',
-               prefix: str = 'dim',
-               ncols: int = 3,
-               figsize: tuple[float, float] | None = None,
-               show: bool = True) -> dict | None:
+def plot_genes(
+    adata: anndata.AnnData,
+    n: int = 20,
+    group: str = "all",
+    prefix: str = "dim",
+    ncols: int = 3,
+    figsize: tuple[float, float] | None = None,
+    show: bool = True,
+) -> dict | None:
     """Plot the most strongly correlated features for each anisotropic dimension of each group.
-    
+
     Requires that ``compute_modules`` has been run, which stores feature correlations in ``adata.uns['scantropy']['raw_correlations']``
 
     Parameters
@@ -111,35 +110,37 @@ def plot_genes(adata: anndata.AnnData,
     dict[str, Figure] | None
         None when `show` is True, otherwise the figure of each plotted group.
     """
-
-
-    if 'scantropy' not in adata.uns or 'raw_correlations' not in adata.uns['scantropy']:
+    if "scantropy" not in adata.uns or "raw_correlations" not in adata.uns["scantropy"]:
         raise ValueError("adata.uns['scantropy']['raw_correlations'] not found. Run `compute_modules` first.")
 
-    res = plot_gene_by_dim(corr_result=adata.uns['scantropy']['raw_correlations'],
-                     rejected_dict=adata.uns['scantropy']['group_anisotropy']['rejected_results'],
-                     n=n,
-                     group=group,
-                     prefix=prefix,
-                     ncols=ncols,
-                     figsize=figsize,
-                     show=show)
+    res = plot_gene_by_dim(
+        corr_result=adata.uns["scantropy"]["raw_correlations"],
+        rejected_dict=adata.uns["scantropy"]["group_anisotropy"]["rejected_results"],
+        n=n,
+        group=group,
+        prefix=prefix,
+        ncols=ncols,
+        figsize=figsize,
+        show=show,
+    )
     return res
 
 
-def compute_modules(adata: anndata.AnnData,
-               n: int = 30,
-               threshold: float = 0.3,
-               max_dist: float = 0.5,
-               custom_dist: dict[str, float] | None = None,
-               min_size: int = 5,
-               plot: bool | str | list[str] = False,
-               figsize: tuple[float, float] | None = None,
-               layer: str | None = None,
-               mask_var: str | np.ndarray | None = None,
-               min_nonzero_obs: int = 10,
-               min_nonzero_frac: float = 0.05,
-               min_std: float = 0.01) -> None:
+def compute_modules(
+    adata: anndata.AnnData,
+    n: int = 30,
+    threshold: float = 0.3,
+    max_dist: float = 0.5,
+    custom_dist: dict[str, float] | None = None,
+    min_size: int = 5,
+    plot: bool | str | list[str] = False,
+    figsize: tuple[float, float] | None = None,
+    layer: str | None = None,
+    mask_var: str | np.ndarray | None = None,
+    min_nonzero_obs: int = 10,
+    min_nonzero_frac: float = 0.05,
+    min_std: float = 0.01,
+) -> None:
     """Compute scantropy modules: correlate the anisotropic dimensions with the features of each group, keep the most correlated ones and cluster them. Requires that ``compute_anisotropy`` has been run with ``groupby``.
 
     Parameters
@@ -198,25 +199,34 @@ def compute_modules(adata: anndata.AnnData,
     None
         Modules are stored in ``adata.uns['scantropy']['modules']`` and the correlations they
         come from in ``.uns['scantropy']['raw_correlations']``, together with the ``groupby``
-        and ``layer`` they were computed with."""
-
-    if 'scantropy' not in adata.uns or 'group_anisotropy' not in adata.uns['scantropy']:
-        raise ValueError("adata.uns['scantropy']['group_anisotropy'] not found. Run `compute_anisotropy` with `groupby` first.")
+        and ``layer`` they were computed with.
+    """
+    if "scantropy" not in adata.uns or "group_anisotropy" not in adata.uns["scantropy"]:
+        raise ValueError(
+            "adata.uns['scantropy']['group_anisotropy'] not found. Run `compute_anisotropy` with `groupby` first."
+        )
 
     if layer is None:
-        warnings.warn("Using adata.X to compute correlations. A log-normalised & unscaled matrix is expected, matching the representation the PCA was computed from: scaled data leaves the correlations unchanged but makes the sparsity and variance QC inert." \
-        " Set the `layer` parameter to a `.layers` key to pick a different representation or ensure that `adata.X` is a log-normalised & unscaled matrix.", stacklevel=2)
+        warnings.warn(
+            "Using adata.X to compute correlations. A log-normalised & unscaled matrix is expected, matching the representation the PCA was computed from: scaled data leaves the correlations unchanged but makes the sparsity and variance QC inert."
+            " Set the `layer` parameter to a `.layers` key to pick a different representation or ensure that `adata.X` is a log-normalised & unscaled matrix.",
+            stacklevel=2,
+        )
     if isinstance(mask_var, str):
         if mask_var not in adata.var.columns:
-            raise ValueError(f"mask_var {mask_var!r} is not a column of adata.var. "
-                             "Pass the name of a boolean `.var` column or a boolean array.")
+            raise ValueError(
+                f"mask_var {mask_var!r} is not a column of adata.var. "
+                "Pass the name of a boolean `.var` column or a boolean array."
+            )
         mask_var = adata.var[mask_var].to_numpy()
 
-    groupby, pca_key = (adata.uns['scantropy']['group_anisotropy'][key] for key in ('groupby', 'pca_key'))
+    groupby, pca_key = (adata.uns["scantropy"]["group_anisotropy"][key] for key in ("groupby", "pca_key"))
     raw = pearson_corr_coeff(
         data_reduced=np.asarray(adata.obsm[pca_key]),
-        data_full=_as_matrix(adata.layers[layer] if layer is not None else adata.X,
-                             f"adata.layers[{layer!r}]" if layer is not None else "adata.X"),
+        data_full=_as_matrix(
+            adata.layers[layer] if layer is not None else adata.X,
+            f"adata.layers[{layer!r}]" if layer is not None else "adata.X",
+        ),
         groupby=adata.obs[groupby].to_numpy(),
         feature_names=adata.var_names.to_numpy(),
         mask_var=mask_var,
@@ -225,30 +235,31 @@ def compute_modules(adata: anndata.AnnData,
         min_std=min_std,
     )
     raw.update(groupby=groupby, layer=layer)  # so `get_modules` reads the same cells and matrix
-    adata.uns['scantropy']['raw_correlations'] = raw
+    adata.uns["scantropy"]["raw_correlations"] = raw
 
-    adata.uns['scantropy']['correlations'] = top_corr(adata.uns['scantropy']['raw_correlations'],
-                                                      rejected_dict=adata.uns['scantropy']['group_anisotropy']['rejected_results'],
-                                                      n=n,
-                                                      threshold=threshold)
+    adata.uns["scantropy"]["correlations"] = top_corr(
+        adata.uns["scantropy"]["raw_correlations"],
+        rejected_dict=adata.uns["scantropy"]["group_anisotropy"]["rejected_results"],
+        n=n,
+        threshold=threshold,
+    )
 
-    adata.uns['scantropy']['modules'] = get_modules(adata,
-                                                    max_dist=max_dist,
-                                                    custom_dist=custom_dist,
-                                                    min_size=min_size,
-                                                    plot=plot,
-                                                    figsize=figsize)
-    
+    adata.uns["scantropy"]["modules"] = get_modules(
+        adata, max_dist=max_dist, custom_dist=custom_dist, min_size=min_size, plot=plot, figsize=figsize
+    )
+
     return None
 
-def compute_metamodules(adata: anndata.AnnData,
-                        max_dist: float = 0.9,
-                        min_frac: float = 0.5,
-                        min_size: int = 3,
-                        plot: bool = False,
-                        figsize: tuple[float, float] | None = None,
-                        verbose: bool = False,
-                        ) -> None:
+
+def compute_metamodules(
+    adata: anndata.AnnData,
+    max_dist: float = 0.9,
+    min_frac: float = 0.5,
+    min_size: int = 3,
+    plot: bool = False,
+    figsize: tuple[float, float] | None = None,
+    verbose: bool = False,
+) -> None:
     """Compute metamodules from the modules stored in ``adata.uns['scantropy']['modules']``. Requires that ``compute_modules`` has been run.
 
     Parameters
@@ -282,35 +293,39 @@ def compute_metamodules(adata: anndata.AnnData,
         Metamodules are stored in ``adata.uns['scantropy']['metamodules']`` and a pandas DataFrame
         describing them, one row per metamodule, in ``adata.uns['scantropy']['metamodules_info']``.
     """
-
-    if 'scantropy' not in adata.uns or 'modules' not in adata.uns['scantropy']:
+    if "scantropy" not in adata.uns or "modules" not in adata.uns["scantropy"]:
         raise ValueError("adata.uns['scantropy']['modules'] not found. Run `compute_modules` first.")
 
-    metamodules, table = get_metamodules(adata.uns['scantropy']['modules'],
-                                            max_dist=max_dist,
-                                             min_frac=min_frac,
-                                             min_size=min_size,
-                                             plot=plot,
-                                             figsize=figsize,
-                                             verbose=verbose)
+    metamodules, table = get_metamodules(
+        adata.uns["scantropy"]["modules"],
+        max_dist=max_dist,
+        min_frac=min_frac,
+        min_size=min_size,
+        plot=plot,
+        figsize=figsize,
+        verbose=verbose,
+    )
 
-    adata.uns['scantropy']['metamodules'] = metamodules
+    adata.uns["scantropy"]["metamodules"] = metamodules
     # anndata cannot write list cells, so the stored table joins them; the lists are in 'metamodules'.
-    lists = [col for col in ('genes', 'group', 'group_info') if col in table]
-    adata.uns['scantropy']['metamodules_info'] = table.assign(**{col: table[col].map(', '.join) for col in lists})
+    lists = [col for col in ("genes", "group", "group_info") if col in table]
+    adata.uns["scantropy"]["metamodules_info"] = table.assign(**{col: table[col].map(", ".join) for col in lists})
 
     return None
 
-def score_modules(adata: anndata.AnnData,
-                  groups: str | list[str] = 'all',
-                  basis: str | None = None,
-                  mask_others: bool = True,
-                  plot: bool = True,
-                  ncols: int = 3,
-                  cmap: str = 'Blues',
-                  vmax: str = 'p99',
-                  keep: bool = False,
-                  **kwargs: Any) -> None:
+
+def score_modules(
+    adata: anndata.AnnData,
+    groups: str | list[str] = "all",
+    basis: str | None = None,
+    mask_others: bool = True,
+    plot: bool = True,
+    ncols: int = 3,
+    cmap: str = "Blues",
+    vmax: str = "p99",
+    keep: bool = False,
+    **kwargs: Any,
+) -> None:
     """Score every cell on the modules of the given groups with `sc.tl.score_genes`.
 
     Requires `compute_modules`. Scores are computed on the matrix the modules were built from,
@@ -350,20 +365,20 @@ def score_modules(adata: anndata.AnnData,
     None
         Scores are stored in ``.obs['group module_k']`` when `keep` is True.
     """
-    if 'scantropy' not in adata.uns or 'modules' not in adata.uns['scantropy']:
+    if "scantropy" not in adata.uns or "modules" not in adata.uns["scantropy"]:
         raise ValueError("adata.uns['scantropy']['modules'] not found. Run `compute_modules` first.")
     if plot:
         if basis is None:
             raise ValueError(f"`basis` is required when `plot` is True. Available bases: {list(adata.obsm)}")
-        if basis not in adata.obsm and f'X_{basis}' not in adata.obsm:  # fail before .obs is touched
+        if basis not in adata.obsm and f"X_{basis}" not in adata.obsm:  # fail before .obs is touched
             raise ValueError(f"Basis {basis!r} not found in adata.obsm. Available bases: {list(adata.obsm)}")
 
-    raw = adata.uns['scantropy']['raw_correlations']  # the groupby and layer the modules were built from
-    labels = _obs(adata)[raw['groupby']].astype(str).to_numpy()
-    modules = {str(group): mods for group, mods in adata.uns['scantropy']['modules'].items()}
+    raw = adata.uns["scantropy"]["raw_correlations"]  # the groupby and layer the modules were built from
+    labels = _obs(adata)[raw["groupby"]].astype(str).to_numpy()
+    modules = {str(group): mods for group, mods in adata.uns["scantropy"]["modules"].items()}
 
     if isinstance(groups, str):
-        groups = list(modules) if groups == 'all' else [groups]  # a single group, not its characters
+        groups = list(modules) if groups == "all" else [groups]  # a single group, not its characters
     groups = [str(group) for group in groups]
     unknown = set(groups).difference(modules)
     if unknown:
@@ -375,9 +390,14 @@ def score_modules(adata: anndata.AnnData,
             print(f"{group}: no modules, nothing to score")
             continue
         for name, genes in modules[group].items():
-            key = f'{group} {name}'
-            sc.tl.score_genes(adata, [str(gene) for gene in genes],  # read back from .h5ad as np.str_
-                              score_name=key, layer=raw.get('layer'), use_raw=False)
+            key = f"{group} {name}"
+            sc.tl.score_genes(
+                adata,
+                [str(gene) for gene in genes],  # read back from .h5ad as np.str_
+                score_name=key,
+                layer=raw.get("layer"),
+                use_raw=False,
+            )
             if mask_others:
                 _obs(adata).loc[labels != group, key] = np.nan
             keys.append(key)
@@ -390,16 +410,19 @@ def score_modules(adata: anndata.AnnData,
 
     return None
 
-def score_metamodules(adata: anndata.AnnData,
-                      metamodules: str | list[str] = 'all',
-                      basis: str | None = None,
-                      mask_others: bool = True,
-                      plot: bool = True,
-                      ncols: int = 3,
-                      cmap: str = 'Reds',
-                      vmax: str = 'p99',
-                      keep: bool = False,
-                      **kwargs: Any) -> None:
+
+def score_metamodules(
+    adata: anndata.AnnData,
+    metamodules: str | list[str] = "all",
+    basis: str | None = None,
+    mask_others: bool = True,
+    plot: bool = True,
+    ncols: int = 3,
+    cmap: str = "Reds",
+    vmax: str = "p99",
+    keep: bool = False,
+    **kwargs: Any,
+) -> None:
     """Score every cell on the given metamodules with `sc.tl.score_genes`.
 
     Requires `compute_metamodules`. As in `score_modules`, scores are computed on the ``layer``
@@ -437,32 +460,39 @@ def score_metamodules(adata: anndata.AnnData,
     None
         Scores are stored in ``.obs['meta_k']`` when `keep` is True.
     """
-    if 'scantropy' not in adata.uns or 'metamodules' not in adata.uns['scantropy']:
+    if "scantropy" not in adata.uns or "metamodules" not in adata.uns["scantropy"]:
         raise ValueError("adata.uns['scantropy']['metamodules'] not found. Run `compute_metamodules` first.")
     if plot:
         if basis is None:
             raise ValueError(f"`basis` is required when `plot` is True. Available bases: {list(adata.obsm)}")
-        if basis not in adata.obsm and f'X_{basis}' not in adata.obsm:  # fail before .obs is touched
+        if basis not in adata.obsm and f"X_{basis}" not in adata.obsm:  # fail before .obs is touched
             raise ValueError(f"Basis {basis!r} not found in adata.obsm. Available bases: {list(adata.obsm)}")
 
-    raw = adata.uns['scantropy']['raw_correlations']  # the groupby and layer the modules were built from
-    labels = _obs(adata)[raw['groupby']].astype(str).to_numpy()
-    stored = adata.uns['scantropy']['metamodules']
+    raw = adata.uns["scantropy"]["raw_correlations"]  # the groupby and layer the modules were built from
+    labels = _obs(adata)[raw["groupby"]].astype(str).to_numpy()
+    stored = adata.uns["scantropy"]["metamodules"]
     if not stored:
         print("No metamodules, nothing to score")
         return None
 
     if isinstance(metamodules, str):
-        metamodules = list(stored) if metamodules == 'all' else [metamodules]  # a single name, not its characters
+        metamodules = list(stored) if metamodules == "all" else [metamodules]  # a single name, not its characters
     unknown = set(metamodules).difference(stored)
     if unknown:
-        raise ValueError(f"Unknown metamodule(s) {sorted(unknown)} in `metamodules`. Available metamodules: {list(stored)}")
+        raise ValueError(
+            f"Unknown metamodule(s) {sorted(unknown)} in `metamodules`. Available metamodules: {list(stored)}"
+        )
 
     for name in metamodules:
-        sc.tl.score_genes(adata, [str(gene) for gene in stored[name]['genes']],  # read back from .h5ad as np.str_
-                          score_name=name, layer=raw.get('layer'), use_raw=False)
+        sc.tl.score_genes(
+            adata,
+            [str(gene) for gene in stored[name]["genes"]],  # read back from .h5ad as np.str_
+            score_name=name,
+            layer=raw.get("layer"),
+            use_raw=False,
+        )
         if mask_others:
-            groups = [str(group) for group in stored[name]['groups']]
+            groups = [str(group) for group in stored[name]["groups"]]
             _obs(adata).loc[~np.isin(labels, groups), name] = np.nan
 
     if plot:

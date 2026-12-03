@@ -6,6 +6,7 @@ It's generally good practice to have a docstring
 that explains the purpose of the module, at the top.
 """
 
+
 def add_numbers(a: int, b: int) -> int:
     """
     Add two numbers.

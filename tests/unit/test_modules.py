@@ -8,9 +8,9 @@ from scipy.stats import spearmanr
 
 from scantropy.modules import get_metamodules, get_modules, spearman
 
-UP = [f"up{i}" for i in range(1, 7)]        # 6 genes rising over time
-DOWN = [f"down{i}" for i in range(1, 6)]    # 5 genes falling over time
-FLAT = [f"flat{i}" for i in range(1, 5)]    # 4 genes the same in every cell
+UP = [f"up{i}" for i in range(1, 7)]  # 6 genes rising over time
+DOWN = [f"down{i}" for i in range(1, 6)]  # 5 genes falling over time
+FLAT = [f"flat{i}" for i in range(1, 5)]  # 4 genes the same in every cell
 
 
 @pytest.fixture
@@ -22,9 +22,7 @@ def cells() -> ad.AnnData:
     def noisy(x: np.ndarray) -> np.ndarray:
         return x + 0.1 * rng.normal(size=100)
 
-    X = np.column_stack([noisy(time) for _ in UP]
-                        + [noisy(1 - time) for _ in DOWN]
-                        + [np.full(100, 3.0) for _ in FLAT])
+    X = np.column_stack([noisy(time) for _ in UP] + [noisy(1 - time) for _ in DOWN] + [np.full(100, 3.0) for _ in FLAT])
     adata = ad.AnnData(X)
     adata.var_names = UP + DOWN + FLAT
     adata.obs["group"] = "group 1"
@@ -33,8 +31,10 @@ def cells() -> ad.AnnData:
 
 def select(adata: ad.AnnData, genes: list[str]) -> ad.AnnData:
     """Hand get_modules the genes, as compute_modules would after picking the correlated ones."""
-    adata.uns["scantropy"] = {"raw_correlations": {"groupby": "group", "layer": None},
-                              "correlations": {"group 1": genes}}
+    adata.uns["scantropy"] = {
+        "raw_correlations": {"groupby": "group", "layer": None},
+        "correlations": {"group 1": genes},
+    }
     return adata
 
 
@@ -81,9 +81,9 @@ def test_rising_and_falling_genes_form_two_modules(cells: ad.AnnData) -> None:
     """Rising genes form one module, falling genes another, and flat genes none."""
     modules = get_modules(select(cells, UP + DOWN + FLAT))["group 1"]
 
-    assert set(modules["module_1"]) == set(UP)    # the larger module comes first
+    assert set(modules["module_1"]) == set(UP)  # the larger module comes first
     assert set(modules["module_2"]) == set(DOWN)
-    assert len(modules) == 2                      # flat genes are in no module
+    assert len(modules) == 2  # flat genes are in no module
 
 
 def test_too_few_genes_give_no_module(cells: ad.AnnData) -> None:
@@ -112,24 +112,27 @@ def test_unknown_group_to_plot_raises_value_error(cells: ad.AnnData) -> None:
 @pytest.fixture
 def modules() -> dict[str, dict[str, list[str]]]:
     """Two groups whose second modules share genes E, F and G."""
-    return {"group 1": {"module_1": ["A", "B", "C", "D"],
-                        "module_2": ["E", "F", "G", "H"]},
-            "group 2": {"module_1": ["I", "J", "K", "L"],
-                        "module_2": ["E", "F", "G", "M"]}}
+    return {
+        "group 1": {"module_1": ["A", "B", "C", "D"], "module_2": ["E", "F", "G", "H"]},
+        "group 2": {"module_1": ["I", "J", "K", "L"], "module_2": ["E", "F", "G", "M"]},
+    }
 
 
 def test_shared_genes_form_a_metamodule(modules: dict[str, dict[str, list[str]]]) -> None:
     """Modules of different groups that share genes form a metamodule of the shared genes."""
     meta, table = get_metamodules(modules)
 
-    assert meta == {"meta_1": {"genes": ["E", "F", "G"],  # H and M are in one group only
-                               "groups": ["group 1", "group 2"]}}
+    assert meta == {
+        "meta_1": {
+            "genes": ["E", "F", "G"],  # H and M are in one group only
+            "groups": ["group 1", "group 2"],
+        }
+    }
 
 
 def test_modules_sharing_nothing_give_no_metamodule() -> None:
     """Modules with no genes in common give no metamodule and an empty table."""
-    meta, table = get_metamodules({"group 1": {"module_1": ["A", "B", "C"]},
-                                   "group 2": {"module_1": ["D", "E", "F"]}})
+    meta, table = get_metamodules({"group 1": {"module_1": ["A", "B", "C"]}, "group 2": {"module_1": ["D", "E", "F"]}})
 
     assert meta == {}
     assert table.empty

@@ -19,7 +19,7 @@ def toy() -> tuple[np.ndarray, np.ndarray]:
 
     gaussian = cloud([1] * 10)
     mild = cloud([2.5] * 3 + [1] * 7)  # 3 dimensions a bit wider
-    cigar = cloud([6] + [1] * 9)       # 1 dimension much wider
+    cigar = cloud([6] + [1] * 9)  # 1 dimension much wider
 
     data = np.vstack([gaussian, mild, cigar])
     groups = np.repeat(["gaussian", "mild", "cigar"], 200)

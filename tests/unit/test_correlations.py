@@ -20,11 +20,15 @@ def toy() -> Toy:
     rare = np.zeros(100)
     rare[:3] = 1  # expressed in 3 cells only
 
-    genes = np.column_stack([pcs[:, 0],              # copy of dimension 0
-                             1 - pcs[:, 0],          # flipped copy of dimension 0
-                             rng.uniform(size=100),  # noise
-                             np.ones(100),           # constant
-                             rare])
+    genes = np.column_stack(
+        [
+            pcs[:, 0],  # copy of dimension 0
+            1 - pcs[:, 0],  # flipped copy of dimension 0
+            rng.uniform(size=100),  # noise
+            np.ones(100),  # constant
+            rare,
+        ]
+    )
     names = np.array(["copy", "flipped", "noise", "constant", "rare"])
     groups = np.repeat("A", 100)
     return pcs, genes, names, groups
@@ -73,7 +77,7 @@ def test_constant_and_rare_genes_get_zero_not_nan(toy: Toy) -> None:
     assert not np.isnan(r).any()
     row = dict(zip(names, r, strict=True))
     assert np.all(row["constant"] == 0)  # no spread, no correlation
-    assert np.all(row["rare"] == 0)      # 3 cells is below min_nonzero_obs
+    assert np.all(row["rare"] == 0)  # 3 cells is below min_nonzero_obs
 
 
 def test_small_group_gets_zeros_and_a_warning(toy: Toy) -> None:
@@ -116,11 +120,7 @@ def test_bad_input_raises_value_error(toy: Toy) -> None:
 @pytest.fixture
 def hand_made() -> dict[str, Any]:
     """5 genes x 2 dimensions, written by hand so the right answer is known."""
-    corr = np.array([[0.9, 0.1],
-                     [-0.5, 0.8],
-                     [0.2, 0.1],
-                     [0.4, 0.0],
-                     [0.0, 0.35]])
+    corr = np.array([[0.9, 0.1], [-0.5, 0.8], [0.2, 0.1], [0.4, 0.0], [0.0, 0.35]])
     names = np.array(["a", "b", "c", "d", "e"])
     return {"correlations": {"A": corr}, "feature_names": names}
 

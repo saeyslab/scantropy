@@ -5,13 +5,13 @@ from pre-defined groups of observations based on a categorical variable.
 
 from typing import Any, overload
 
-from .core import test_anisotropy
-import numpy as np
 import anndata as ad
+import numpy as np
 
-def compute_anisotropy_index(var_weight: np.ndarray,
-                             Es: np.ndarray,
-                             rejected: np.ndarray) -> float:
+from .core import test_anisotropy
+
+
+def compute_anisotropy_index(var_weight: np.ndarray, Es: np.ndarray, rejected: np.ndarray) -> float:
     """Anisotropy index of a group: the excess variance share of its anisotropic dimensions.
 
     Parameters
@@ -29,40 +29,43 @@ def compute_anisotropy_index(var_weight: np.ndarray,
         The sum of ``1 - Es`` (clipped at 0) over the anisotropic dimensions, each weighted by its standard
         deviation across the dataset divided by the largest one. 0 when no dimension is anisotropic.
     """
-    var_weight =np.sqrt(var_weight / var_weight.max())  # standard deviations, normalised to [0, 1]
+    var_weight = np.sqrt(var_weight / var_weight.max())  # standard deviations, normalised to [0, 1]
     return float(np.sum(var_weight[rejected] * np.maximum(1 - Es[rejected], 0)))
 
 
 @overload
-def group_anisotropy(data: np.ndarray,
-                     groupby: np.ndarray,
-                     alpha: float = 0.01,
-                     pca_key: str = "X_pca",
-                     plot: bool = True,
-                     figsize: tuple[int, int] = (10, 6),
-                     prefix: str = 'dim'
-                     ) -> dict[str, Any]: ...
+def group_anisotropy(
+    data: np.ndarray,
+    groupby: np.ndarray,
+    alpha: float = 0.01,
+    pca_key: str = "X_pca",
+    plot: bool = True,
+    figsize: tuple[int, int] = (10, 6),
+    prefix: str = "dim",
+) -> dict[str, Any]: ...
 
 
 @overload
-def group_anisotropy(data: ad.AnnData,
-                     groupby: str,
-                     alpha: float = 0.01,
-                     pca_key: str = "X_pca",
-                     plot: bool = True,
-                     figsize: tuple[int, int] = (10, 6),
-                     prefix: str = 'dim'
-                     ) -> None: ...
+def group_anisotropy(
+    data: ad.AnnData,
+    groupby: str,
+    alpha: float = 0.01,
+    pca_key: str = "X_pca",
+    plot: bool = True,
+    figsize: tuple[int, int] = (10, 6),
+    prefix: str = "dim",
+) -> None: ...
 
 
-def group_anisotropy(data: np.ndarray | ad.AnnData,
-                     groupby: np.ndarray | str,
-                     alpha: float = 0.01,
-                     pca_key: str = "X_pca",
-                     plot: bool = True,
-                     figsize: tuple[int, int] = (10, 6),
-                     prefix: str = 'dim'
-                     ) -> dict[str, Any] | None:
+def group_anisotropy(
+    data: np.ndarray | ad.AnnData,
+    groupby: np.ndarray | str,
+    alpha: float = 0.01,
+    pca_key: str = "X_pca",
+    plot: bool = True,
+    figsize: tuple[int, int] = (10, 6),
+    prefix: str = "dim",
+) -> dict[str, Any] | None:
     """Compute anisotropy indices for pre-defined groups of observations based on a categorical variable.
 
     Parameters
@@ -70,7 +73,7 @@ def group_anisotropy(data: np.ndarray | ad.AnnData,
     data : np.ndarray or ad.AnnData
         Array of shape (n_obs, n_features) or an AnnData object. The AnnData object should contain a PCA representation of the data in .obsm[pca_key].
     groupby : np.ndarray or str
-        1-D array of categorical group labels (length n_obs) if ``data`` is a numpy array. 
+        1-D array of categorical group labels (length n_obs) if ``data`` is a numpy array.
         If ``data`` is an AnnData object, this should be the key to the column in ``.obs`` containing the group labels.
     alpha : float, optional
         Significance level for the anisotropy test (default is 0.01).
@@ -82,6 +85,7 @@ def group_anisotropy(data: np.ndarray | ad.AnnData,
         Size of the heatmap figure. Default is (10, 6). Only useful when ``plot`` is True.
     prefix : str, optional
         Prefix for the dimension labels in the heatmap. Default is 'dim'.
+
     Returns
     -------
     None or dict
@@ -116,10 +120,11 @@ def group_anisotropy(data: np.ndarray | ad.AnnData,
     Important to note that scaling and using a different number of HVGs will change the PCA representation
     and therefore the anisotropy indices.
     """
-
     if isinstance(data, np.ndarray):
         if not isinstance(groupby, np.ndarray):
-            raise ValueError("If data is a numpy array, groupby must be a 1-D array of categorical group labels (length n_obs).")
+            raise ValueError(
+                "If data is a numpy array, groupby must be a 1-D array of categorical group labels (length n_obs)."
+            )
         if data.shape[0] != groupby.shape[0]:
             raise ValueError("Length of groupby array must match the number of observations in data.")
 
@@ -127,7 +132,9 @@ def group_anisotropy(data: np.ndarray | ad.AnnData,
 
     if isinstance(data, ad.AnnData):
         if not isinstance(groupby, str):
-            raise ValueError("If data is an AnnData object, groupby must be a string representing the key to the column in .obs containing the group labels.")
+            raise ValueError(
+                "If data is an AnnData object, groupby must be a string representing the key to the column in .obs containing the group labels."
+            )
 
         adata = data
         groupby = data.obs[groupby].to_numpy()
@@ -137,9 +144,8 @@ def group_anisotropy(data: np.ndarray | ad.AnnData,
     else:
         raise ValueError("Input data must be either a numpy array or an AnnData object.")
 
-
     var_weight = np.var(data_matrix, axis=0)
-    
+
     Es_results = {}
     rejected_results = {}
     pvals_corrected_results = {}
@@ -158,24 +164,24 @@ def group_anisotropy(data: np.ndarray | ad.AnnData,
 
     if plot:
         from .plotting import anisotropy_heatmap
+
         anisotropy_heatmap(Es_results, rejected_results, prefix=prefix, figsize=figsize)
 
     # define a variable scores that hold the score for each observation by mapping group scores to the original group labels
     scores = np.array([group_scores[group] for group in groupby])
 
     dict_results = {
-                    'scores' : scores,
-                    'group_scores' : group_scores,
-                    'Es_results' : Es_results,
-                    'rejected_results' : rejected_results,
-                    'pvals_corrected_results' : pvals_corrected_results
-                }
+        "scores": scores,
+        "group_scores": group_scores,
+        "Es_results": Es_results,
+        "rejected_results": rejected_results,
+        "pvals_corrected_results": pvals_corrected_results,
+    }
     if adata is not None:
-        adata.obs['anisotropy_index'] = scores
-        if 'scantropy' not in adata.uns:
-            adata.uns['scantropy'] = {}
-        adata.uns['scantropy']['group_anisotropy'] = dict_results
+        adata.obs["anisotropy_index"] = scores
+        if "scantropy" not in adata.uns:
+            adata.uns["scantropy"] = {}
+        adata.uns["scantropy"]["group_anisotropy"] = dict_results
         return None
     else:
         return dict_results
-    

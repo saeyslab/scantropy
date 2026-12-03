@@ -1,6 +1,6 @@
 # Changelog
 
-Please describe changes for every Pull Request 
+Please describe changes for every Pull Request
 
 ## Major Changes
 * Scantropy implemented as a package (PR #6)

@@ -21,6 +21,7 @@ from scantropy.plotting import anisotropy_heatmap, plot_gene_by_dim, plot_module
 # plt.show() has no window to open in tests; that is expected, not worth a warning.
 pytestmark = pytest.mark.filterwarnings("ignore:FigureCanvasAgg is non-interactive")
 
+
 @pytest.fixture(autouse=True)
 def close_figures() -> Iterator[None]:
     """Close every figure after each test, so they do not pile up in memory."""
@@ -39,12 +40,8 @@ def anisotropy() -> tuple[dict[str, np.ndarray], dict[str, np.ndarray]]:
 @pytest.fixture
 def correlations() -> dict[str, Any]:
     """4 genes x 3 dimensions, the same for both groups."""
-    corr = np.array([[0.9, 0.1, -0.2],
-                     [-0.5, 0.0, 0.8],
-                     [0.2, 0.3, 0.1],
-                     [0.4, 0.0, -0.6]])
-    return {"correlations": {"group 1": corr, "group 2": corr},
-            "feature_names": np.array(["A", "B", "C", "D"])}
+    corr = np.array([[0.9, 0.1, -0.2], [-0.5, 0.0, 0.8], [0.2, 0.3, 0.1], [0.4, 0.0, -0.6]])
+    return {"correlations": {"group 1": corr, "group 2": corr}, "feature_names": np.array(["A", "B", "C", "D"])}
 
 
 def test_anisotropy_heatmap_draws(anisotropy: tuple[dict[str, np.ndarray], dict[str, np.ndarray]]) -> None:
@@ -54,7 +51,9 @@ def test_anisotropy_heatmap_draws(anisotropy: tuple[dict[str, np.ndarray], dict[
     anisotropy_heatmap(Es, rejected)
 
 
-def test_gene_plot_gives_one_panel_per_anisotropic_dimension(correlations: dict[str, Any], anisotropy: tuple[dict[str, np.ndarray], dict[str, np.ndarray]]) -> None:
+def test_gene_plot_gives_one_panel_per_anisotropic_dimension(
+    correlations: dict[str, Any], anisotropy: tuple[dict[str, np.ndarray], dict[str, np.ndarray]]
+) -> None:
     """Each group with an anisotropic dimension gets a figure, with one panel per such dimension."""
     Es, rejected = anisotropy
 
@@ -65,7 +64,9 @@ def test_gene_plot_gives_one_panel_per_anisotropic_dimension(correlations: dict[
     assert len(panels) == 2
 
 
-def test_gene_plot_unknown_group_raises_value_error(correlations: dict[str, Any], anisotropy: tuple[dict[str, np.ndarray], dict[str, np.ndarray]]) -> None:
+def test_gene_plot_unknown_group_raises_value_error(
+    correlations: dict[str, Any], anisotropy: tuple[dict[str, np.ndarray], dict[str, np.ndarray]]
+) -> None:
     """Asking for a group that does not exist raises a ValueError."""
     Es, rejected = anisotropy
 
@@ -76,10 +77,11 @@ def test_gene_plot_unknown_group_raises_value_error(correlations: dict[str, Any]
 def test_module_heatmap_draws() -> None:
     """The clustered heatmap of a group's genes draws and returns seaborn's ClusterGrid."""
     genes = ["A", "B", "C", "D"]
-    sim = pd.DataFrame([[1.0, 0.8, -0.5, -0.6],
-                        [0.8, 1.0, -0.4, -0.5],
-                        [-0.5, -0.4, 1.0, 0.7],
-                        [-0.6, -0.5, 0.7, 1.0]], index=genes, columns=genes)
+    sim = pd.DataFrame(
+        [[1.0, 0.8, -0.5, -0.6], [0.8, 1.0, -0.4, -0.5], [-0.5, -0.4, 1.0, 0.7], [-0.6, -0.5, 0.7, 1.0]],
+        index=genes,
+        columns=genes,
+    )
     Z = linkage(pdist(sim, metric="correlation"), method="average")
 
     grid = plot_modules(sim, Z, {"module_1": ["A", "B"], "module_2": ["C", "D"]}, max_dist=0.5)
@@ -89,7 +91,9 @@ def test_module_heatmap_draws() -> None:
 
 def test_metamodule_heatmap_draws() -> None:
     """The clustered heatmap of the modules draws when get_metamodules is asked to plot."""
-    modules = {"group 1": {"module_1": ["A", "B", "C", "D"], "module_2": ["E", "F", "G", "H"]},
-               "group 2": {"module_1": ["I", "J", "K", "L"], "module_2": ["E", "F", "G", "M"]}}
+    modules = {
+        "group 1": {"module_1": ["A", "B", "C", "D"], "module_2": ["E", "F", "G", "H"]},
+        "group 2": {"module_1": ["I", "J", "K", "L"], "module_2": ["E", "F", "G", "M"]},
+    }
 
     get_metamodules(modules, plot=True)  # draws through plot_metamodules
