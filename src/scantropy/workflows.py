@@ -406,7 +406,7 @@ def score_modules(
         plot_scored_modules(adata, keys, basis=basis, ncols=ncols, cmap=cmap, vmax=vmax, **kwargs)  # type: ignore[arg-type] # basis is checked when plot is True
 
     if not keep:
-        _obs(adata).drop(columns=keys, inplace=True)
+        adata.obs = _obs(adata).drop(columns=keys)
 
     return None
 
@@ -499,6 +499,6 @@ def score_metamodules(
         plot_scored_modules(adata, metamodules, basis=basis, ncols=ncols, cmap=cmap, vmax=vmax, **kwargs)  # type: ignore[arg-type] # basis is checked when plot is True
 
     if not keep:
-        _obs(adata).drop(columns=metamodules, inplace=True)
+        adata.obs = _obs(adata).drop(columns=metamodules)
 
     return None
