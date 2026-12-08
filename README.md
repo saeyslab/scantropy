@@ -75,3 +75,11 @@ help(scan.group_anisotropy)
 
 - Copyright © 2026 Luca Leomazzi.
 - Free software distributed under the [MIT License](./LICENSE).
+
+## AI Usage Disclaimer
+
+This repository, its desing and experiments are the product of the authors' own research and development.
+AI coding tools were used as a support for code review,
+efficiency improvements, documentation, and plotting functions. All
+AI-assisted outputs were critically reviewed, tested, and revised by the
+authors.
