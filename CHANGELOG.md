@@ -29,6 +29,7 @@ Please describe changes for every Pull Request
 * Docs: installation page, sidebar and theme tweaks, and unit tests for `modules.py` (PR #21)
 * README, docs, intro notebook and pipeline figure updated to the group-based anisotropy index (PR #22)
 * Added AI disclaimer and configure Read the Docs builds(PR #27)
+* Consistent docstring wording in `workflows.py` (gene, cell, expression matrix), README intro rewritten and default `min_size` for metamodules to 5 (PR #28)
 
 ## New Features
 * Implemented leiden clustering as default (PR #8)
