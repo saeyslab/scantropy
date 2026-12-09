@@ -30,7 +30,7 @@ uv pip install git+https://github.com/LuLeom/scantropy.git@main
 ### With AnnData
 Scantropy requires having a PCA (or batch-corrected PCA) in a `.obsm` slot and a column of group labels (e.g. cell types or clusters) in `.obs`. For the full analysis, we recommend keeping the lognorm matrix in `.X` or stored in a `.layers` slot (which should be specified).
 
-Module and metamodule activity can be visualized on any embedding in `.obsm`(e.g. `'umap'`) with `score_modules()` and `score_metamodules()`.
+Module and metamodule activity can be visualized on any embedding in `.obsm` (e.g. `'umap'`) with `score_modules()` and `score_metamodules()`.
 
 ```python
 import scantropy as scan
@@ -46,7 +46,7 @@ scan.score_metamodules(adata, plot= True, basis='umap')
 ```
 
 ### With numpy array
-Usage with numpy array is intended for non single-cell data and currently provides only the anisotropy test results.
+Usage with numpy array is intended for non-single-cell data and currently provides only the anisotropy test results.
 
 ```python
 from scantropy import group_anisotropy
