@@ -1,5 +1,9 @@
 """
 User facing module for the workflow of the scantropy package.
+
+Throughout, *cells* are the observations of the AnnData object (rows, ``.obs``) and *genes*
+its features (columns, ``.var``). Other modalities work the same way, e.g. spots or beads as
+cells and peaks or proteins as genes.
 """
 
 import warnings
@@ -23,7 +27,7 @@ def compute_anisotropy(adata: anndata.AnnData,
                        figsize: tuple[int, int] = (10, 6),
                        prefix: str = 'dim',
                        ) -> None:
-    """Test the anisotropy of the groups of an AnnData object and score each cell with the anisotropy index of its group.
+    """Test the anisotropy of the groups of an AnnData object and score each cell (observation) with the anisotropy index of its group.
 
     Parameters
     ----------
@@ -32,22 +36,21 @@ def compute_anisotropy(adata: anndata.AnnData,
     groupby : str
         Key of the column in ``.obs`` holding categorical group labels, e.g. cell types or clusters.
         To score cells without labels, cluster them first (e.g. with ``sc.tl.leiden``) and pass the clusters.
-    alpha : float, optional
-        Significance level for the anisotropy test (default is 0.01).
-    pca_key : str, optional
-        Key in ``.obsm`` where the PCA representation is stored. Default is 'X_pca'.
-    plot : bool, optional
+    alpha : float, default 0.01
+        Significance level for the anisotropy test.
+    pca_key : str, default 'X_pca'
+        Key in ``.obsm`` where the PCA representation is stored.
+    plot : bool, default True
         If True, plot the group x dimension heatmap of the anisotropy test results.
-        Default is True.
-    figsize : tuple[int, int], optional
-        Size of the heatmap figure. Default is (10, 6). Only used when ``plot`` is True.
-    prefix : str, optional
-        Prefix for the dimension labels in the heatmap. Default is 'dim'.
+    figsize : tuple[int, int], default (10, 6)
+        Size of the heatmap figure. Only used when ``plot`` is True.
+    prefix : str, default 'dim'
+        Prefix for the dimension labels in the heatmap.
 
     Returns
     -------
     None
-        Results are stored in ``adata``: per-observation indices (the index of each observation's group) in
+        Results are stored in ``adata``: per-cell indices (the index of each cell's group) in
         ``.obs['anisotropy_index']`` and group results in
         ``.uns['scantropy']['group_anisotropy']``, together with the ``groupby`` and ``pca_key``
         they were computed with.
@@ -72,21 +75,21 @@ def plot_genes(adata: anndata.AnnData,
                ncols: int = 3,
                figsize: tuple[float, float] | None = None,
                show: bool = True) -> dict | None:
-    """Plot the most strongly correlated features for each anisotropic dimension of each group.
+    """Plot the most strongly correlated genes for each anisotropic dimension of each group.
     
-    Requires that ``compute_modules`` has been run, which stores feature correlations in ``adata.uns['scantropy']['raw_correlations']``
+    Requires that ``compute_modules`` has been run, which stores gene correlations in ``adata.uns['scantropy']['raw_correlations']``
 
     Parameters
     ----------
     adata : anndata.AnnData
         AnnData object having a valid ``.uns['scantropy']['raw_correlations']`` entry, which is created by ``compute_modules``.
     n : int, default 20
-        Number of most strongly correlated features to plot per dimension.
+        Number of most strongly correlated genes to plot per dimension.
     group : str, default 'all'
         Group to plot. 'all' plots one figure per group.
     prefix : str, default 'dim'
         Name used for the reduced dimensions in the subplot titles, numbered from 1 as in
-        `anisotropy_heatmap`.
+        ``anisotropy_heatmap``.
     ncols : int, default 3
         Number of subplot columns; dimensions fill the grid row by row.
     figsize : tuple[float, float], optional
@@ -100,7 +103,7 @@ def plot_genes(adata: anndata.AnnData,
     Returns
     -------
     dict[str, Figure] | None
-        None when `show` is True, otherwise the figure of each plotted group.
+        None when ``show`` is True, otherwise the figure of each plotted group.
     """
 
 
@@ -131,57 +134,58 @@ def compute_modules(adata: anndata.AnnData,
                min_nonzero_obs: int = 10,
                min_nonzero_frac: float = 0.05,
                min_std: float = 0.01) -> None:
-    """Compute scantropy modules: correlate the anisotropic dimensions with the features of each group, keep the most correlated ones and cluster them. Requires that ``compute_anisotropy`` has been run with ``groupby``.
+    """Compute scantropy modules: correlate the anisotropic dimensions with the genes of each group, keep the most correlated ones and cluster them. Requires that ``compute_anisotropy`` has been run with ``groupby``.
 
     Parameters
     ----------
     adata : anndata.AnnData
-        AnnData object processed by scantropy via `compute_anisotropy` with `groupby`. See `compute_anisotropy` for details.
+        AnnData object processed by scantropy via ``compute_anisotropy`` with ``groupby``. See ``compute_anisotropy`` for details.
     n : int, default 30
-        Number of most strongly correlated features (by absolute correlation) to keep
+        Number of most strongly correlated genes (by absolute correlation) to keep
         per anisotropic dimension, before the threshold is applied.
     threshold : float, default 0.3
-        Minimum absolute correlation a feature has to reach in a dimension to be kept for
-        that anisotropic dimension. Fewer than `n` features are kept from a dimension when not that many
+        Minimum absolute correlation a gene has to reach in a dimension to be kept for
+        that anisotropic dimension. Fewer than ``n`` genes are kept from a dimension when not that many
         clear the threshold, and a group whose dimensions hold nothing above it maps to an
-        empty list. Set to 0 to keep the top `n` features of every dimension.
+        empty list. Set to 0 to keep the top ``n`` genes of every dimension.
     max_dist : float, default 0.5
-            When creating modules, the height at which the tree is cut, in units of 1 - the correlation between profiles: the
-            profiles of a module's features correlate above 1 - max_dist on average. Lower it for
-            more, tighter modules. Ranges from 0, where only features with identical profiles
-            merge, to 2, from which all of a group's features fall in a single cluster.
+        When creating modules, the height at which the dendrogram is cut, in units of 1 - the
+        correlation between profiles, a gene's profile being its row of the group's gene x gene
+        correlation matrix: the profiles of a module's genes correlate above 1 - max_dist on
+        average. Lower it for more, tighter modules. Ranges from 0, where only genes with
+        identical profiles merge, to 2, from which all of a group's genes fall in a single cluster.
     custom_dist : dict[str, float], optional
-        {'group': height} at which that group's tree is cut, in place of `max_dist`. Sometimes
+        {'group': height} at which that group's dendrogram is cut, in place of ``max_dist``. Sometimes
         different groups have different expected structures, so this allows for more fine-grained
-        control. Groups not listed are cut at `max_dist`.
+        control. Groups not listed are cut at ``max_dist``.
     min_size : int, default 5
-        When creating modules, the minimum number of features for a cluster to be kept as a module.
+        When creating modules, the minimum number of genes for a cluster to be kept as a module.
     plot : bool, str or list[str], default False
-        Groups whose clustered heatmap to draw, see `plot_modules`: 'all' for every group, a list
+        Groups whose clustered heatmap to draw, see ``plot_modules``: 'all' for every group, a list
         of group names for those only, False for none. True is the same as 'all'.
     figsize : tuple[float, float], optional
         Size in inches of the heatmap of each group, not of the whole figure: the dendrogram, the
-        legend and the gene names are added around it, see `plot_modules`. Defaults to 0.1 in per
-        gene, between 4 and 25 in a side. Only used when `plot` is set.
+        legend and the gene names are added around it, see ``plot_modules``. Defaults to 0.1 in per
+        gene, between 4 and 25 in a side. Only used when ``plot`` is set.
     layer : str, optional
-        Key in ``.layers`` where the full data is stored. If not specified, ``adata.X`` is used.
-        Expected to hold library size and log-normalised values, matching the representation the PCA was computed
-        from before any per-feature scaling. Scaled data leaves the correlations unchanged but
+        Key in ``.layers`` where the expression matrix is stored. If not specified, ``adata.X`` is used.
+        Expected to hold library size and log-normalised values, matching the expression matrix the PCA was computed
+        from before any per-gene scaling. Scaled data leaves the correlations unchanged but
         makes ``min_nonzero_obs``, ``min_nonzero_frac`` and ``min_std`` inert.
     mask_var : str or np.ndarray, optional
-        Subset of the features to correlate, as in scanpy: the name of a boolean column of
+        Subset of the genes to correlate, as in scanpy: the name of a boolean column of
         ``.var`` (``'highly_variable'``, say) or a boolean array of length ``adata.n_vars``,
-        where True keeps a feature. ``.uns['scantropy']['raw_correlations']`` then holds only the
-        kept features, their names included. If not specified, every feature in ``layer`` is used.
+        where True keeps a gene. ``.uns['scantropy']['raw_correlations']`` then holds only the
+        kept genes, their names included. If not specified, every gene in ``layer`` is used.
     min_nonzero_obs : int, default 10
-        Minimum number of observations of a group in which a feature has to be non-zero for its
+        Minimum number of cells of a group in which a gene has to be non-zero for its
         correlations to be kept.
     min_nonzero_frac : float, default 0.05
-        Minimum fraction of the observations of a group in which a feature has to be non-zero for
-        its correlations to be kept. Combined with ``min_nonzero_obs`` so that a feature has to
+        Minimum fraction of the cells of a group in which a gene has to be non-zero for
+        its correlations to be kept. Combined with ``min_nonzero_obs`` so that a gene has to
         clear both floors.
     min_std : float, default 0.01
-        Minimum within-group standard deviation, in the units of the full data, that a feature has
+        Minimum within-group standard deviation, in the units of the expression matrix, that a gene has
         to reach for its correlations to be kept.
 
     Returns
@@ -234,7 +238,7 @@ def compute_modules(adata: anndata.AnnData,
 def compute_metamodules(adata: anndata.AnnData,
                         max_dist: float = 0.9,
                         min_frac: float = 0.5,
-                        min_size: int = 3,
+                        min_size: int = 5,
                         plot: bool = False,
                         figsize: tuple[float, float] | None = None,
                         verbose: bool = False,
@@ -246,7 +250,7 @@ def compute_metamodules(adata: anndata.AnnData,
     adata : anndata.AnnData
         The AnnData object containing the modules.
     max_dist : float, default 0.9
-        Height at which the tree of modules is cut, in units of 1 - Jaccard: the modules of a
+        Height at which the dendrogram of modules is cut, in units of 1 - Jaccard: the modules of a
         metamodule have a Jaccard index above 1 - max_dist on average. Ranges from 0, where only
         modules with identical genes merge, to 1, from which all modules fall in a single cluster.
         Raise it to merge more modules, lower it to split them.
@@ -255,14 +259,14 @@ def compute_metamodules(adata: anndata.AnnData,
     min_frac : float, default 0.5
         Minimum fraction of a metamodule's modules a gene has to be in to be kept, and at least two
         of them.
-    min_size : int, default 3
+    min_size : int, default 5
         Minimum number of genes for a metamodule to be kept.
     plot : bool, default False
-        Whether to draw the clustered heatmap of the modules, see `plot_metamodules`.
+        Whether to draw the clustered heatmap of the modules, see ``plot_metamodules``.
     figsize : tuple[float, float], optional
         Size in inches of the heatmap, not of the whole figure: the dendrogram, the legend and the
-        module names are added around it, see `plot_metamodules`. Defaults to 0.1 in per module,
-        between 4 and 25 in a side. Only used when `plot` is True.
+        module names are added around it, see ``plot_metamodules``. Defaults to 0.1 in per module,
+        between 4 and 25 in a side. Only used when ``plot`` is True.
     verbose : bool, default False
         Whether ``metamodules_info`` holds all its columns, or only 'name', 'genes' and 'group'.
 
@@ -301,10 +305,10 @@ def score_modules(adata: anndata.AnnData,
                   vmax: str = 'p99',
                   keep: bool = False,
                   **kwargs) -> None:
-    """Score every cell on the modules of the given groups with `sc.tl.score_genes`.
+    """Score every cell on the modules of the given groups with ``sc.tl.score_genes``.
 
-    Requires `compute_modules`. Scores are computed on the matrix the modules were built from,
-    the ``layer`` passed to `compute_modules` (``.X`` if none), and stored in ``.obs``
+    Requires ``compute_modules``. Scores are computed on the expression matrix the modules were built from,
+    the ``layer`` passed to ``compute_modules`` (``.X`` if none), and stored in ``.obs``
     as 'group module_k', e.g. 'Monocytes module_2'.
 
     Parameters
@@ -317,28 +321,28 @@ def score_modules(adata: anndata.AnnData,
         trajectory inference results. With 'all', groups are plotted in alphabetical order.
     basis : str, optional
         Name of the ``.obsm`` basis to plot the scores on, e.g. 'umap', 'tsne' or 'pca'; the
-        ``'X_'`` prefix is optional, as in `sc.pl.embedding`. Required when `plot` is True, ignored
+        ``'X_'`` prefix is optional, as in ``sc.pl.embedding``. Required when ``plot`` is True, ignored
         otherwise.
     mask_others : bool, default True
         Whether to set the score of cells outside the module's group to NaN, or keep the score
-        `sc.tl.score_genes` gave them.
+        ``sc.tl.score_genes`` gave them.
     plot : bool, default True
-        Whether to draw the scores on the embedding, see `plot_scored_modules`.
+        Whether to draw the scores on the embedding, see ``plot_scored_modules``.
     ncols : int, default 3
-        Number of panels per row. Only used when `plot` is True.
+        Number of panels per row. Only used when ``plot`` is True.
     cmap : str, default 'Blues'
-        Colormap to use for the plots. Only used when `plot` is True.
+        Colormap to use for the plots. Only used when ``plot`` is True.
     vmax : str, default 'p99'
-        Maximum value for the color scale. Only used when `plot` is True.
+        Maximum value for the color scale. Only used when ``plot`` is True.
     keep : bool, default False
-        Whether to leave the scores in ``.obs``. If False they are dropped once plotted. Default False.
+        Whether to leave the scores in ``.obs``. If False they are dropped once plotted.
     **kwargs
-        Passed to `sc.pl.embedding`, e.g. `cmap`, `vmin`, `size`. Only used when `plot` is True.
+        Passed to ``sc.pl.embedding``, e.g. ``cmap``, ``vmin``, ``size``. Only used when ``plot`` is True.
 
     Returns
     -------
     None
-        Scores are stored in ``.obs['group module_k']`` when `keep` is True.
+        Scores are stored in ``.obs['group module_k']`` when ``keep`` is True.
     """
     if 'scantropy' not in adata.uns or 'modules' not in adata.uns['scantropy']:
         raise ValueError("adata.uns['scantropy']['modules'] not found. Run `compute_modules` first.")
@@ -389,11 +393,11 @@ def score_metamodules(adata: anndata.AnnData,
                       vmax: str = 'p99',
                       keep: bool = False,
                       **kwargs) -> None:
-    """Score every cell on the given metamodules with `sc.tl.score_genes`.
+    """Score every cell on the given metamodules with ``sc.tl.score_genes``.
 
-    Requires `compute_metamodules`. As in `score_modules`, scores are computed on the ``layer``
-    passed to `compute_modules` (``.X`` if none), and stored in ``.obs`` under the metamodule's
-    name, e.g. 'meta_1'.
+    Requires ``compute_metamodules``. As in ``score_modules``, scores are computed on the expression
+    matrix the modules were built from, the ``layer`` passed to ``compute_modules`` (``.X`` if
+    none), and stored in ``.obs`` under the metamodule's name, e.g. 'meta_1'.
 
     Parameters
     ----------
@@ -403,28 +407,28 @@ def score_metamodules(adata: anndata.AnnData,
         Metamodules to score: 'all' for every metamodule, a name such as 'meta_1', or a list of them.
     basis : str, optional
         Name of the ``.obsm`` basis to plot the scores on, e.g. 'umap', 'tsne' or 'pca'; the
-        ``'X_'`` prefix is optional, as in `sc.pl.embedding`. Required when `plot` is True, ignored
+        ``'X_'`` prefix is optional, as in ``sc.pl.embedding``. Required when ``plot`` is True, ignored
         otherwise.
     mask_others : bool, default True
         Whether to set the score of cells outside the groups whose modules built the metamodule to
-        NaN, or keep the score `sc.tl.score_genes` gave them.
+        NaN, or keep the score ``sc.tl.score_genes`` gave them.
     plot : bool, default True
-        Whether to draw the scores on the embedding, see `plot_scored_modules`.
+        Whether to draw the scores on the embedding, see ``plot_scored_modules``.
     ncols : int, default 3
-        Number of panels per row. Only used when `plot` is True.
+        Number of panels per row. Only used when ``plot`` is True.
     cmap : str, default 'Reds'
-        Colormap to use for the plots. Only used when `plot` is True.
+        Colormap to use for the plots. Only used when ``plot`` is True.
     vmax : str, default 'p99'
-        Maximum value for the color scale. Only used when `plot` is True.
+        Maximum value for the color scale. Only used when ``plot`` is True.
     keep : bool, default False
         Whether to leave the scores in ``.obs``. If False they are dropped once plotted.
     **kwargs
-        Passed to `sc.pl.embedding`, e.g. `vmin`, `size`. Only used when `plot` is True.
+        Passed to ``sc.pl.embedding``, e.g. ``vmin``, ``size``. Only used when ``plot`` is True.
 
     Returns
     -------
     None
-        Scores are stored in ``.obs['meta_k']`` when `keep` is True.
+        Scores are stored in ``.obs['meta_k']`` when ``keep`` is True.
     """
     if 'scantropy' not in adata.uns or 'metamodules' not in adata.uns['scantropy']:
         raise ValueError("adata.uns['scantropy']['metamodules'] not found. Run `compute_metamodules` first.")
