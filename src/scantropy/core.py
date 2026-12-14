@@ -17,31 +17,28 @@ import scipy as sp
 from statsmodels.stats.multitest import multipletests
 
 
-def test_anisotropy(data: np.ndarray,
-                    alpha: float = 0.01) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def test_anisotropy(data: np.ndarray, alpha: float = 0.01) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
-        Test for anisotropy in the given data.
+    Test for anisotropy in the given data.
 
-        Parameters
-        ----------
-        data : numpy.ndarray
-            The input data to test.
-        alpha : float, optional
-            The significance level for the test (default is 0.01).
+    Parameters
+    ----------
+    data : numpy.ndarray
+        The input data to test.
+    alpha : float, optional
+        The significance level for the test (default is 0.01).
 
-        Returns
-        -------
-        tuple
-            A tuple containing the test statistics, rejected hypotheses, and corrected p-values.
-        """
-
-    N= data.shape[0]
+    Returns
+    -------
+    tuple
+        A tuple containing the test statistics, rejected hypotheses, and corrected p-values.
+    """
+    N = data.shape[0]
     m = data.shape[1]
-    X=data
+    X = data
 
     # Skip the statistical test for very small sample sizes.
     if N < 20:
-        
         Es = np.ones(m, dtype=float)
         rejected = np.zeros(m, dtype=bool)
         pvals_corrected = np.full(m, 1.0, dtype=float)
@@ -66,7 +63,7 @@ def test_anisotropy(data: np.ndarray,
 
     # one-tailed FDR correction for high-variance PCs only. In this setup, high variance in PC k -> smaller Es[k]
 
-    shape, theta = N*(m-1)/2, 2/(N*(m-1))
+    shape, theta = N * (m - 1) / 2, 2 / (N * (m - 1))
     var = sp.stats.gamma(shape, scale=theta)
 
     # Lower-tail p-values detect high-variance (over-dispersed) PCs
@@ -74,6 +71,6 @@ def test_anisotropy(data: np.ndarray,
     pvals = np.minimum(pvals, 1.0)
 
     # Apply FDR correction
-    rejected, pvals_corrected, _, _ = multipletests(pvals, alpha=alpha, method='fdr_bh')
+    rejected, pvals_corrected, _, _ = multipletests(pvals, alpha=alpha, method="fdr_bh")
 
     return Es, rejected, pvals_corrected

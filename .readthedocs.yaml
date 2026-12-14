@@ -1,32 +1,16 @@
-# Version of the configuration schema. Version 2 is the current format.
+# https://docs.readthedocs.io/page/config-file/v2.html
 version: 2
-
-# Build environment settings.
 build:
-  # Operating system image the docs are built on. Pinning it keeps builds
-  # consistent when Read the Docs updates its default image.
   os: ubuntu-24.04
   tools:
-    # Python version used to install the package and run Sphinx.
-    # Choose a version allowed by `requires-python` in pyproject.toml.
-    python: "3.11"
-
-sphinx:
-  # Path to the Sphinx configuration file, relative to the repo root.
-  configuration: docs/conf.py
-  # Fail the build on warnings (for example, broken cross-references or notebook execution errors) 
-  # instead of publishing a partially broken site.
-  fail_on_warning: true
-
-# Python environment and dependency installation.
-python:
-  install:
-    # Each entry is one installation step, run in order.
-    - method: pip
-      # Install the package from the repo root (the directory containing pyproject.toml).
-      # This makes the package importable so that sphinx.ext.autodoc can read its docstrings to build the API reference.
-      path: .
-      # Install the optional dependency group named `docs` from pyproject.toml.
-      # This is where Sphinx, myst-nb, and other documentation tools should be listed.
-      extra_requirements:
-        - docs
+    python: "3.14"
+    nodejs: latest
+  jobs:
+    create_environment:
+      - asdf plugin add uv
+      - asdf install uv latest
+      - asdf global uv latest
+    build:
+      html:
+        - uvx hatch run docs:build
+        - mv docs/_build $READTHEDOCS_OUTPUT

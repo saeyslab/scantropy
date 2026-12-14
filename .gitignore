@@ -251,3 +251,10 @@ _version.py
 #Locally stored data
 data/
 example_notebooks/
+
+### scverse cookiecutter template
+buck-out/
+uv.lock
+.*cache/
+/node_modules/
+/docs/generated/
