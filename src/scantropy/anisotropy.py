@@ -12,12 +12,12 @@ from .core import test_anisotropy
 
 
 def compute_anisotropy_index(var_weight: np.ndarray, Es: np.ndarray, rejected: np.ndarray) -> float:
-    """Anisotropy index of a group: the excess variance share of its anisotropic dimensions.
+    """Compute the anisotropy index for a group.
 
     Parameters
     ----------
     var_weight : np.ndarray
-        Variance of each dimension across the whole dataset, of shape (n_dims,).
+        Standard deviation of each dimension across the dataset, of shape (n_dims,).
     Es : np.ndarray
         E-statistic of each dimension in the group, as returned by `test_anisotropy`, of shape (n_dims,).
     rejected : np.ndarray
@@ -26,7 +26,7 @@ def compute_anisotropy_index(var_weight: np.ndarray, Es: np.ndarray, rejected: n
     Returns
     -------
     float
-        The sum of ``1 - Es`` (clipped at 0) over the anisotropic dimensions, each weighted by its standard
+        The sum of the excess variances ``1 - Es`` (clipped at 0) over the anisotropic dimensions, each weighted by its standard
         deviation across the dataset divided by the largest one. 0 when no dimension is anisotropic.
     """
     var_weight = np.sqrt(var_weight / var_weight.max())  # standard deviations, normalised to [0, 1]

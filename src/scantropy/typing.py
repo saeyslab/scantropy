@@ -1,5 +1,6 @@
 """Types used in scantropy."""
 
+from __future__ import annotations
 from typing import Any, TypeAlias
 
 import numpy as np

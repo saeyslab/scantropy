@@ -218,7 +218,7 @@ def plot_gene_by_dim(
 
         for ax, dim in zip(
             axes.ravel(), sorted(dims), strict=False
-        ):  # the grid can have more axes than dims (NOTE: Luca, you should check this)
+        ):  # the grid can have more axes than dims 
             # Sort ascending so the most negatively correlated feature sits at the bottom.
             genes, vals = zip(*sorted(dims[dim], key=lambda item: item[1]), strict=True)
             y = np.arange(len(genes))
@@ -356,7 +356,7 @@ def plot_modules(
     The figure grows with the genes, 0.1 in per row and column with the heatmap between 4 and
     25 in a side, so that their names stay legible, unless `figsize` is given.
     """
-    # strict=False: the modules past the eighth get no colour (NOTE: Luca, you should check this)
+    # strict=False: the modules past the eighth get no colour 
     color_of = {gene: color for color, genes in zip(MODULE_COLORS, modules.values(), strict=False) for gene in genes}
     colors = pd.Series([color_of.get(gene, UNASSIGNED_COLOR) for gene in sim.index], index=sim.index, name="module")
     off_diag = np.abs(sim.to_numpy()[~np.eye(len(sim), dtype=bool)])
@@ -396,7 +396,7 @@ def plot_modules(
     handles = [
         Patch(color=color, label=f"{key} ({len(genes)}): {', '.join(genes[:3])}")
         for color, (key, genes) in zip(MODULE_COLORS, modules.items(), strict=False)
-    ]  # NOTE: Luca, you should check this
+    ]  
     legend_ax.legend(handles=handles, loc="center left", ncol=2, frameon=False, fontsize=7)
     # A fixed distance from the top, so the title stays clear of the legend in a large figure.
     grid.figure.suptitle(title, y=1 - 0.15 / grid.figure.get_figheight(), va="top")
@@ -451,7 +451,7 @@ def plot_metamodules(
         module: color
         for color, modules in zip(
             MODULE_COLORS, metamodules["group_info"], strict=False
-        )  # NOTE: Luca, you should check this
+        )  
         for module in modules
     }
     colors = pd.Series(
@@ -493,7 +493,7 @@ def plot_metamodules(
     handles = [
         Patch(color=color, label=f"{name} ({len(genes)}): {', '.join(genes[:3])}")
         for color, name, genes in zip(MODULE_COLORS, metamodules["name"], metamodules["genes"], strict=False)
-    ]  # NOTE: Luca, you should check this
+    ]  
     legend_ax.legend(handles=handles, loc="center left", ncol=2, frameon=False, fontsize=7)
     # A fixed distance from the top, so the title stays clear of the legend in a large figure.
     grid.figure.suptitle(title, y=1 - 0.15 / grid.figure.get_figheight(), va="top")
