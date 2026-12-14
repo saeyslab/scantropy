@@ -1,3 +1,8 @@
+<!-- badges: start -->
+[![pytest](https://github.com/saeyslab/scantropy/actions/workflows/test.yaml/badge.svg?branch=main)](https://github.com/saeyslab/scantropy/actions/workflows/test.yaml)
+[![pypi](https://github.com/saeyslab/scantropy/actions/workflows/release.yaml/badge.svg?event=release)](https://github.com/saeyslab/scantropy/actions/workflows/release.yaml)
+<!-- badges: end -->
+
 <div align="center">
   <img src="img/scantropy_logo.png" alt="scantropy logo" width="320">
   <h2>Detect dynamical gene modules in sc-RNAseq data via anisotropy</h2>
