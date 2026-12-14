@@ -140,7 +140,7 @@ html_theme_options = {
     "icon_links": [
         {
             "name": "GitHub",
-            "url": "https://github.com/LuLeom/scantropy",
+            "url": "https://github.com/saeyslab/scantropy",
             "icon": "fa-brands fa-github",
         },
     ],

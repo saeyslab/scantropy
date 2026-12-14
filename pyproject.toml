@@ -41,12 +41,12 @@ dependencies = [
   "statsmodels>=0.14",
 ]
 # https://docs.pypi.org/project_metadata/#project-urls
-urls."Bug Tracker" = "https://github.com/LuLeom/scantropy/issues"
-urls."Source Code" = "https://github.com/LuLeom/scantropy"
-urls.Documentation = "https://github.com/LuLeom/scantropy/blob/main/README.md"
+urls."Bug Tracker" = "https://github.com/saeyslab/scantropy/issues"
+urls."Source Code" = "https://github.com/saeyslab/scantropy"
+urls.Documentation = "https://github.com/saeyslab/scantropy/blob/main/README.md"
 # Note: update this url when you have published your package to pypi. (or delete it)
 urls.Download = "https://pypi.org/project/scantropy/#files"
-urls.Homepage = "https://github.com/LuLeom/scantropy"
+urls.Homepage = "https://github.com/saeyslab/scantropy"
 
 [dependency-groups]
 dev = [
