@@ -6,6 +6,7 @@
 <!-- badges: start -->
 [![pytest](https://github.com/saeyslab/scantropy/actions/workflows/test.yaml/badge.svg?branch=main)](https://github.com/saeyslab/scantropy/actions/workflows/test.yaml)
 [![pypi](https://github.com/saeyslab/scantropy/actions/workflows/release.yaml/badge.svg?event=release)](https://github.com/saeyslab/scantropy/actions/workflows/release.yaml)
+[![codecov](https://codecov.io/github/saeyslab/scantropy/graph/badge.svg?token=6s4oOnA3zY)](https://codecov.io/github/saeyslab/scantropy)
 <!-- badges: end -->
 
 **Scantropy** is a fast, lightweight tool to detect transcriptional dynamics in single-cell data. It finds the main axes of variation in each cell group by testing anisotropy.
