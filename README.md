@@ -36,13 +36,13 @@ Module and metamodule activity can be visualized on any embedding in `.obsm` (e.
 import scantropy as scan
 
 # Full workflow
-scan.compute_anisotropy(adata, groupby='cell_type')
+scan.compute_anisotropy(adata, groupby="cell_type")
 
-scan.compute_modules(adata, layer='lognorm')
-scan.score_modules(adata, plot= True, basis='umap')
+scan.compute_modules(adata, layer="lognorm")
+scan.score_modules(adata, plot=True, basis="umap")
 
 scan.compute_metamodules(adata)
-scan.score_metamodules(adata, plot= True, basis='umap')
+scan.score_metamodules(adata, plot=True, basis="umap")
 ```
 
 ### With numpy array
@@ -56,13 +56,14 @@ from scantropy import group_anisotropy
 # observations in `pca_matrix`
 # by default it will plot the anisotropy heatmap
 results = group_anisotropy(pca_matrix, group_array)
-scores = results['scores']  # per-observation anisotropy index
+scores = results["scores"]  # per-observation anisotropy index
 ```
 
 As the documentation is still a work in progress, please use ```help()``` to check function parameters.
 
 ```python
 import scantropy as scan
+
 help(scan.compute_anisotropy)
 help(scan.compute_modules)
 help(scan.plot_genes)

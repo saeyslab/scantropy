@@ -34,5 +34,6 @@ Check that it works:
 
 ```python
 import scantropy as scan
+
 print(scan.__all__)
 ```
