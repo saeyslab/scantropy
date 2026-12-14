@@ -31,6 +31,7 @@ or
 uv pip install git+https://github.com/saeyslab/scantropy.git@main
 ```
 
+
 ## Example
 
 ### With AnnData
@@ -65,22 +66,10 @@ results = group_anisotropy(pca_matrix, group_array)
 scores = results["scores"]  # per-observation anisotropy index
 ```
 
-As the documentation is still a work in progress, please use ```help()``` to check function parameters.
+## Documentation
+Read the [scantropy documentation](https://scantropy.readthedocs.io/en/latest/) for more detailed examples
 
-```python
-import scantropy as scan
-
-help(scan.compute_anisotropy)
-help(scan.compute_modules)
-help(scan.plot_genes)
-help(scan.score_modules)
-help(scan.compute_metamodules)
-help(scan.score_metamodules)
-help(scan.group_anisotropy)
-```
-
-## AI Usage Disclaimer
-
+### AI Usage Disclaimer
 This repository, its desing and experiments are the product of the authors' own research and development.
 AI coding tools were used as a support for code review,
 efficiency improvements, documentation, and plotting functions. All
