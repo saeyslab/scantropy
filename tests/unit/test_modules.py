@@ -120,7 +120,7 @@ def modules() -> dict[str, dict[str, list[str]]]:
 
 def test_shared_genes_form_a_metamodule(modules: dict[str, dict[str, list[str]]]) -> None:
     """Modules of different groups that share genes form a metamodule of the shared genes."""
-    meta, table = get_metamodules(modules)
+    meta, table = get_metamodules(modules, min_size=3)  # the toy metamodule has 3 genes
 
     assert meta == {
         "meta_1": {

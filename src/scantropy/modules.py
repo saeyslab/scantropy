@@ -154,7 +154,7 @@ def get_metamodules(
     modules: dict[str, dict[str, list[str]]],
     max_dist: float = 0.9,
     min_frac: float = 0.5,
-    min_size: int = 3,
+    min_size: int = 5,
     plot: bool = False,
     figsize: tuple[float, float] | None = None,
     verbose: bool = False,
@@ -181,7 +181,7 @@ def get_metamodules(
         Minimum fraction of a metamodule's modules a gene has to be in to be kept, and at least two
         of them. Without it, a metamodule of many modules would keep genes that only two of them
         share.
-    min_size : int, default 3
+    min_size : int, default 5
         Minimum number of genes for a metamodule to be kept.
     plot : bool, default False
         Whether to draw the clustered heatmap of the modules, see `plot_metamodules`.
