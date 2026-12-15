@@ -68,7 +68,7 @@ scores = results["scores"]  # per-observation anisotropy index
 Read the [scantropy documentation](https://scantropy.readthedocs.io/en/latest/) for more detailed examples
 
 ### AI Usage Disclaimer
-This repository, its desing and experiments are the product of the authors' own research and development.
+This repository, its design and experiments are the product of the authors' own research and development.
 AI coding tools were used as a support for code review,
 efficiency improvements, documentation, and plotting functions. All
 AI-assisted outputs were critically reviewed, tested, and revised by the
