@@ -60,7 +60,7 @@ from scantropy import group_anisotropy
 
 # Suppose `pca_matrix` is a numpy.ndarray in the shape (n_observations, n_pc)
 # and `group_array` is a 1-D numpy.ndarray containing labels for the observations in `pca_matrix`
-results = group_anisotropy(pca_matrix, group_array) # by default it will plot the anisotropy heatmap
+results = group_anisotropy(pca_matrix, group_array)  # by default it will plot the anisotropy heatmap
 scores = results["scores"]  # per-observation anisotropy index
 ```
 
