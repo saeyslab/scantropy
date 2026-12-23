@@ -1,29 +1,57 @@
+# Checks that scantropy can be built, installed and imported.
+# This workflow never publishes anything: release.yaml does that.
 name: Check Build
 
 on:
+  # Run on every pull request that targets main or dev.
   pull_request:
     branches: ["main", "dev"]
+  # Also allow manual runs from the Actions tab.
   workflow_dispatch:
 
+# If new commits are pushed while a check is still running for the same
+# pull request, cancel the old run and only check the latest commit.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Read-only access to the repository is all this workflow needs.
 permissions:
   contents: read
 
 jobs:
+  # The job name "package" is used as a required status check for main.
+  # If you rename it, update the branch protection rule as well.
   package:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Download the code. Actions are pinned to a commit SHA, so their code can't change unnoticed.
+      # The Git credentials are not kept.
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          filter: blob:none
-          fetch-depth: 0
           persist-credentials: false
+
+      # uv builds the package and runs the tools below.
       - name: Install uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      # Create the source archive (.tar.gz) and the wheel (.whl) in dist/.
+      # This is the same build command as in release.yaml.
       - name: Build package
         run: uv build
-      - name: Check package
-        run: uvx twine check --strict dist/*.whl
+
+      # Check that the metadata and README of both files are valid for PyPI.
+      # --strict turns warnings into errors.
+      - name: Check package metadata
+        run: uvx twine check --strict dist/*
+
+      # Install the wheel in a clean, temporary environment and import it.
+      # This catches missing files or dependencies. --no-project makes sure
+      # the built wheel is tested, not the source code in the repository.
+      # Python 3.11 is the oldest version that scantropy supports.
+      - name: Test that the wheel installs and imports
+        run: >
+          uv run --isolated --no-project --python 3.11 --with dist/*.whl
+          python -c "import scantropy; print(scantropy.__version__)"
+  
