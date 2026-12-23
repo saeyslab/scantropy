@@ -1,34 +1,88 @@
+# Builds scantropy and publishes it to PyPI when a GitHub release is published.
+# The filename (release.yaml) and the environment name (pypi) must match the trusted publisher on pypi.org.
 name: deploy-pypi
 
-# deploy after making a new release
+# "published" also includes releases marked as pre-release.
 on:
   release:
     types: [published]
 
-# Use "trusted publishing", see https://docs.pypi.org/trusted-publishers/
+# No permissions by default. Each job asks only for what it needs.
 permissions: {}
 
 jobs:
-  release:
-    name: Upload release to PyPI
+  # Step 1: build and check the package. This job can't publish anything.
+  build:
+    name: Build package
     runs-on: ubuntu-latest
-    environment:
-      name: pypi
-      url: https://pypi.org/p/scantropy
     permissions:
       contents: read
-      id-token: write # IMPORTANT: this permission is mandatory for trusted publishing
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Download the code at the release tag, without keeping Git credentials.
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          filter: blob:none
-          fetch-depth: 0
           persist-credentials: false
+
+      # The cache is off so that published files never depend on earlier runs.
       - name: Install uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
+
+      # Stop if the release tag (v1.2.3) differs from __version__ (1.2.3).
+      - name: Check that tag matches version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          VERSION="$(uvx hatch version)"
+          if [ "${TAG#v}" != "$VERSION" ]; then
+            echo "::error::Tag $TAG does not match version $VERSION"
+            exit 1
+          fi
+
+      # Create the source archive (.tar.gz) and the wheel (.whl) in dist/.
       - name: Build package
         run: uv build
+
+      # Check the metadata and README. --strict turns warnings into errors.
+      - name: Check package metadata
+        run: uvx twine check --strict dist/*
+
+      # Install the wheel in a clean environment and import it.
+      - name: Test that the wheel installs and imports
+        run: >
+          uv run --isolated --no-project --python 3.11 --with dist/*.whl
+          python -c "import scantropy; print(scantropy.__version__)"
+
+      # Hand dist/ to the publish job. Fail the run if dist/ is empty.
+      - name: Save built files
+        uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  # Step 2: upload the files that were built and checked above.
+  publish:
+    name: Upload release to PyPI
+    # Start only after the build job succeeds.
+    needs: build
+    runs-on: ubuntu-latest
+    # If the environment has required reviewers, the job waits for approval.
+    environment:
+      name: pypi
+      url: https://pypi.org/p/scantropy
+    permissions:
+      id-token: write # IMPORTANT: mandatory for trusted publishing
+    steps:
+      # Get the files that the build job saved.
+      - name: Download built files
+        uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+
+      # Without a repository-url, this action uploads to the real PyPI.
       - name: Publish package distributions to PyPI
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
