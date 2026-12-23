@@ -1,50 +1,52 @@
 # Manual workflow that builds scantropy and publishes it to TestPyPI.
 # It only runs when started from the Actions tab (Run workflow).
-# The filename (testpypi.yml) and the environment name (testpypi) must match the pending publisher on test.pypi.org.
+# The filename (testpypi.yml) and the environment name (testpypi) must match the trusted publisher on test.pypi.org.
 name: Publish to TestPyPI
 
 on:
   workflow_dispatch:
 
-# Default permissions for every job: read-only access to the repository.
-# The publish job adds the one extra permission it needs below.
-permissions:
-  contents: read
+# No permissions by default. Each job asks only for what it needs.
+permissions: {}
 
 jobs:
-  # Step 1: build the source archive (sdist) and the wheel.
+  # Step 1: build and check the source archive (sdist) and the wheel.
   build:
+    name: Build package
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      # Download the repository. Don't keep the Git credentials afterwards, since no later step needs them.
-      - uses: actions/checkout@v6
+      # Download the code. The Git credentials are not kept afterwards.
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      # Use Python 3.12. The project requires Python 3.11 or newer.
-      - uses: actions/setup-python@v6
+      # uv builds the package and runs the tools below.
+      # The cache is off so that published files never depend on earlier runs.
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          python-version: "3.12"
+          enable-cache: false
 
-      # hatch is the build tool that reads pyproject.toml.
-      - name: Install hatch
-        run: pip install hatch
-
-      # Print the version hatch reads from __version__ in src/scantropy/__init__.py,
-      # so the log shows what will be published.
+      # Print the version from src/scantropy/__init__.py, so the log shows what will be published.
       - name: Show version to publish
-        run: hatch version
+        run: uvx hatch version
 
-      # Create dist/ with scantropy-<version>.tar.gz and a .whl file.
-      - name: Build sdist and wheel
-        run: hatch build
+      # Create the source archive (.tar.gz) and the wheel (.whl) in dist/.
+      # This is the same build command as in build.yaml and release.yaml.
+      - name: Build package
+        run: uv build
 
-      # List the files in dist/ so the log confirms both were created.
-      - name: List built files
-        run: ls -l dist/
+      # Check that the metadata and README of both files are valid.
+      # --strict turns warnings into errors.
+      - name: Check package metadata
+        run: uvx twine check --strict dist/*
 
       # Hand dist/ to the publish job. Fail the run if dist/ is empty.
-      - uses: actions/upload-artifact@v7
+      - name: Save built files
+        uses: actions/upload-artifact@v7
         with:
           name: dist
           path: dist/
@@ -52,30 +54,28 @@ jobs:
 
   # Step 2: upload the built files to TestPyPI.
   publish:
+    name: Upload to TestPyPI
     # Start only after the build job succeeds.
     needs: build
     runs-on: ubuntu-latest
-
-    # The environment name must match the GitHub environment you created and the environment on the pending publisher.
-    # The URL is a link on the run page.
+    # The URL is shown as a link on the run page.
     environment:
       name: testpypi
       url: https://test.pypi.org/p/scantropy
-
-    # id-token: write lets this job request a short-lived GitHub identity token.
-    # TestPyPI uses that token in place of a password or API token.
+    # Lets this job request a short-lived GitHub identity token,
+    # which TestPyPI accepts in place of a password or API token.
     permissions:
       id-token: write
-
     steps:
       # Get the files that the build job saved.
-      - uses: actions/download-artifact@v8
+      - name: Download built files
+        uses: actions/download-artifact@v8
         with:
           name: dist
           path: dist/
 
-      # Upload everything in dist/ to TestPyPI. 
-      # The repository-url line sends the upload to TestPyPI instead of the real PyPI.
-      - uses: pypa/gh-action-pypi-publish@release/v1
+      # repository-url sends the upload to TestPyPI instead of the real PyPI.
+      - name: Publish to TestPyPI
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           repository-url: https://test.pypi.org/legacy/
