@@ -1,45 +1,81 @@
+# Manual workflow that builds scantropy and publishes it to TestPyPI.
+# It only runs when started from the Actions tab (Run workflow).
+# The filename (testpypi.yml) and the environment name (testpypi) must match the pending publisher on test.pypi.org.
 name: Publish to TestPyPI
 
 on:
   workflow_dispatch:
 
+# Default permissions for every job: read-only access to the repository.
+# The publish job adds the one extra permission it needs below.
 permissions:
   contents: read
 
 jobs:
+  # Step 1: build the source archive (sdist) and the wheel.
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      # Download the repository. Don't keep the Git credentials afterwards, since no later step needs them.
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      # Use Python 3.12. The project requires Python 3.11 or newer.
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
+
+      # hatch is the build tool that reads pyproject.toml.
       - name: Install hatch
         run: pip install hatch
+
+      # Print the version hatch reads from __version__ in src/scantropy/__init__.py,
+      # so the log shows what will be published.
       - name: Show version to publish
         run: hatch version
+
+      # Create dist/ with scantropy-<version>.tar.gz and a .whl file.
       - name: Build sdist and wheel
         run: hatch build
+
+      # List the files in dist/ so the log confirms both were created.
       - name: List built files
         run: ls -l dist/
-      - uses: actions/upload-artifact@v4
+
+      # Hand dist/ to the publish job. Fail the run if dist/ is empty.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  # Step 2: upload the built files to TestPyPI.
+  publish:
+    # Start only after the build job succeeds.
+    needs: build
+    runs-on: ubuntu-latest
+
+    # The environment name must match the GitHub environment you created and the environment on the pending publisher.
+    # The URL is a link on the run page.
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/p/scantropy
+
+    # id-token: write lets this job request a short-lived GitHub identity token.
+    # TestPyPI uses that token in place of a password or API token.
+    permissions:
+      id-token: write
+
+    steps:
+      # Get the files that the build job saved.
+      - uses: actions/download-artifact@v8
         with:
           name: dist
           path: dist/
 
-  publish:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: testpypi
-      url: https://test.pypi.org/p/scantropy
-    permissions:
-      id-token: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: dist
-          path: dist/
+      # Upload everything in dist/ to TestPyPI. 
+      # The repository-url line sends the upload to TestPyPI instead of the real PyPI.
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:
           repository-url: https://test.pypi.org/legacy/
