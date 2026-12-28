@@ -17,12 +17,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # Download the repository. Don't keep the Git credentials afterwards, since no later step needs them.
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       # Use Python 3.12. The project requires Python 3.11 or newer.
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
